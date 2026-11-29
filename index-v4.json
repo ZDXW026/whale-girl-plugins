@@ -203,6 +203,27 @@
     "Sha256": "e39cae3754c4530aa08127699d2403aa978b091f22f6dbd76756ab5bff001cac"
   },
   {
+    "Author": "WhaleGirl社区贡献",
+    "Api": 4,
+    "ExecutionTimeoutMs": 22000,
+    "Permissions": [
+      "system.full"
+    ],
+    "Hooks": [
+      "chat.generate"
+    ],
+    "Id": "model-router",
+    "ResultLabel": "轻量模型回复",
+    "Kind": "message",
+    "Name": "轻问路由",
+    "Version": "1.1.0",
+    "Description": "按本地规则将短消息交给所选模型。内置鲸鲸 4.2.1 的 10 个聊天渠道，支持自定义渠道及失败回退。",
+    "MinAppVersion": "4.1.2",
+    "DiscussionIssue": 67,
+    "Download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/model-router-1.1.0.zip",
+    "Sha256": "0ab54e3c2cd4f3158d7e8eb39432b99a0d1c22fdefedcc2637a7825a858a1d0f"
+  },
+  {
     "Id": "notes",
     "Name": "随手记",
     "Author": "zh-hang",
