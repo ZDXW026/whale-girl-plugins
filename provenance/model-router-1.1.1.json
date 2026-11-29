@@ -1,0 +1,11 @@
+{
+  "publisher": {
+    "login": "1151998997",
+    "id": 95921148
+  },
+  "source": {
+    "repository": "1151998997/whale-girl-plugins",
+    "commit": "3556e5de06a884506fb966547c3e7e216567efa6",
+    "path": "plugins/model-router"
+  }
+}
