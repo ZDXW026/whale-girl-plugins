@@ -160,6 +160,49 @@
     "Sha256": "fcaf89d30971dff462916aa9aba67972ba481e1e58dff2b9817e4d7a58603315"
   },
   {
+    "Id": "group-invite-reply",
+    "Name": "群聊邀请接话",
+    "Author": "WilliamsSum",
+    "Version": "1.0.0",
+    "MinAppVersion": "4.2.1",
+    "Description": "在指定微信群中，用预先设置的完整短句邀请鲸鲸接话。插件只向宿主提出唤醒，沿用宿主的回复限制。",
+    "ResultLabel": "群聊邀请接话",
+    "Api": 4,
+    "Kind": "message",
+    "Hooks": [
+      "chat.pre_reply"
+    ],
+    "Permissions": [
+      "system.full"
+    ],
+    "Settings": [
+      {
+        "Key": "enabled",
+        "Name": "启用邀请接话",
+        "Type": "boolean",
+        "Default": true,
+        "Description": "关闭后所有消息沿用宿主规则。"
+      },
+      {
+        "Key": "groups",
+        "Name": "群会话 ID",
+        "Type": "string",
+        "Default": "",
+        "Description": "填写完整群会话 ID，用逗号或换行分隔。留空时不介入任何会话。"
+      },
+      {
+        "Key": "phrases",
+        "Name": "邀请短句",
+        "Type": "string",
+        "Default": "",
+        "Description": "用逗号或换行分隔。整句匹配，允许句末附加句号、问号或叹号。"
+      }
+    ],
+    "DiscussionIssue": 65,
+    "Download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/group-invite-reply-1.0.0.zip",
+    "Sha256": "e39cae3754c4530aa08127699d2403aa978b091f22f6dbd76756ab5bff001cac"
+  },
+  {
     "Id": "notes",
     "Name": "随手记",
     "Author": "zh-hang",
