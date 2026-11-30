@@ -130,7 +130,7 @@
     "scripts/lib/unifiedWasm.js": "e260492054462a4ebad784a52c639af2b7b10fdcb315547ff20e9a7336cf044a",
     "scripts/market-check.py": "5d0732a841b205522d5b160efe41ef32dd45275eadffe80f705f24cf0aec788c",
     "scripts/select-level.js": "ecc0be18bb986bb4dca0e84a2db356d8484373f616bcd8dc4d5025455e3ec6e0",
-    "scripts/verify-sources.js": "4a42b97977e40e5994fe93a9b3ae1143f0acfc4bfd27a4d1ff7336d9cbe3609e",
+    "scripts/verify-sources.js": "6a019903c16ad3c5f55139766992c65ba08853074a79f5ded9a332b0c3ba9d04",
     "SKILL.md": "e025c0e639bab85e1553126b54c704639ba88f0d5c4e3d3328ebb7eea5dadc96",
     "verification.json": "3efe676fbbfaae470ef0f0ab43d3a551f84d3adb8e39c63df87370eaa35114c7"
   },
