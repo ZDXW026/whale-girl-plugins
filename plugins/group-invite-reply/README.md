@@ -1,23 +1,35 @@
-# 群聊邀请接话
+# 群聊邀请接话（group-invite-reply）
 
-适用于鲸鲸 4.2.1 及以上的旧 4.x 发行系列，使用 JavaScript API 4 的 chat.pre_reply。欢迎语、家庭群招呼或固定讨论开场可以设成邀请短句。其他消息继续由宿主判断。
+- 等级：**3 级 · 受限 Wasm**
+- 入口：`plugin.wasm`（导入模块 `whale_plugin`）
+- 扩展点：`chat.pre_reply@1`（`gate`，`scope: all`）
+- 调用：无（`calls: []`）；不联网、不读写文件、不监听端口、不调用 `/api/*`
+- 最低客户端：鲸鲸 4.3.0
+- 版本：1.1.1
 
-## 设置
+## 行为
 
-| 字段 | 类型 | 默认值 | 说明 |
-|---|---|---|---|
-| enabled | 布尔 | true | 是否接受邀请短句 |
-| groups | 字符串 | 空 | 逗号或换行分隔的完整群会话 ID |
-| phrases | 字符串 | 空 | 逗号或换行分隔的完整短句。匹配时忽略句尾的句号、问号和叹号 |
+保留 `origin/main` 的 `group-invite-reply` 1.0.0 逻辑：
 
-示例 JSON 使用合成的群会话 ID，使用时替换为自己的完整会话 ID。
+1. `settings.enabled === false`、非微信群或私聊：`pass`。
+2. 群会话 ID 不在 `settings.groups` 名单：`pass`。
+3. 明确 `atMe`、引用回复机器人，或 `mentionedNames` 非空：`pass`。
+4. 消息正文先去首尾空白，再去掉句末连续的 `。！？!?`，然后与 `settings.phrases` 整句匹配；命中返回 `wake`，否则 `pass`。
 
-    {
-      "enabled": true,
-      "groups": "wechat:g:example@chatroom",
-      "phrases": "有人陪我聊聊吗,陪我说会儿话"
-    }
+`groups` 和 `phrases` 都按原逻辑用英文逗号、中文逗号、CR/LF 分隔，并去掉每项首尾空白。`enabled`、`groups`、`phrases` 都没有 schema 默认值：未设置 `enabled` 时按启用处理，未设置名单或短句时不会命中。
 
-默认设置下插件不会唤醒任何会话。填写上述示例后，指定群中的「有人陪我聊聊吗？」会提出唤醒。其他群、私聊、带提及的消息、引用机器人的消息，以及包含短句的更长消息都沿用宿主规则。宿主仍判断静默、回复额度和发送条件。
+匹配前会在 JSON 转义层面识别首尾空白，因此消息正文中的制表符、换行、回车和换页符转义与旧 JavaScript `trim()` 的结果一致。
 
-JavaScript API 4 要求声明 system.full。插件实现只读取本轮消息与卡片设置，不发网络请求，也不直接发送消息。
+## 三级迁移
+
+- 清单从旧 Api 4 消息插件迁移为 `whale-plugin/1` 三级 `wasm-restricted`，只保留 `chat.pre_reply@1` gate。
+- 未声明 `compat`，Wasm 输入是新信封 `{capability,input,settings,state}`，导入模块名固定为 `whale_plugin`。
+- `src/reference.js` 是可审查的同逻辑参考实现；`src/wasm.js` 用 Node 手写 Wasm 字节，`build.js` 生成 `plugin.wasm`。
+- 打包只包含 `plugin.json` 与 `plugin.wasm`，不包含 README、源码或测试。
+
+## 校验与打包
+
+```powershell
+node build.js
+node scripts/package.js plugins/group-invite-reply
+```
