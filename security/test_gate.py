@@ -574,6 +574,33 @@ class V5DerivationTests(unittest.TestCase):
             self.assertEqual([entry['id'] for entry in data['entries']], ['sample'])
             self.assertEqual(data['entries'][0]['level'], 4)
 
+    def test_docs_only_push_rechecks_real_packages_instead_of_empty_subjects(self):
+        policy_bytes = (gate.TRUSTED / 'protocol.json').read_bytes()
+        with _tmp() as work:
+            changed = work / 'changed.json'
+            changed.write_text(json.dumps([{'filename': 'plugins/sample/README.md', 'status': 'modified'}]), encoding='utf-8')
+            original = work / 'original'
+            original.mkdir()
+            self.candidate(original)
+            def snapshot(repo, ref, target):
+                import shutil
+                shutil.copytree(original, target, dirs_exist_ok=True)
+                for name in ('index.json', 'index-v2.json', 'index-v3.json', 'index-v4.json', 'index-personas.json'):
+                    (target / name).write_text('[]', encoding='utf-8')
+            argv = ['gate.py', '--repo', 'o/r', '--ref', 'a' * 40,
+                    '--base', 'b' * 40, '--only-changed', '--changed-files', str(changed), '--output', str(work / 'out')]
+            with patch.object(gate, 'snapshot', side_effect=snapshot), \
+                 patch.object(gate, 'fetch', return_value=policy_bytes), \
+                 patch.object(sys, 'argv', argv):
+                self.assertEqual(gate.main(), 0)
+            report = json.loads((work / 'out/security-report.json').read_text(encoding='utf-8'))
+            self.assertEqual(report['mode'], 'submission')
+            self.assertEqual(report['status'], 'passed')
+            self.assertEqual(len(report['entries']), 1)
+            self.assertEqual(len(report['subjects']), 1)
+            self.assertEqual(len(isolated.reported_entries(report)), 1)
+            self.assertEqual(len(attest_subjects.selected_entries(report)), 1)
+
     def test_maintenance_derives_catalog_before_validating_snapshot(self):
         policy_bytes = (gate.TRUSTED / 'protocol.json').read_bytes()
         with _tmp() as work:

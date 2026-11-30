@@ -39,3 +39,5 @@ gh attestation verify plugin.zip --repo Banan1cee/whale-girl-plugins --signer-wo
 已合并投稿需要补签时，在 main 手动运行 `market-security`，填写原插件投稿完整提交 SHA（`audit_commit`）及其原可信 main 基线 SHA（`audit_base`）。当前可信 main 提供检查器，目标提交仍只作为数据。复检重新执行范围、包不可变性、静态及固定镜像隔离检查，通过后才能签署；分支手动运行不签署。
 
 Actions 报告 artifact 默认保留 90 天，需要长期明细时另行备份。风险版本不覆盖原 ZIP，按维护流程撤回目录并发布新版本；不承诺客户端自动远程停用。发送队列受理、模拟调用成功或市场检测通过都不是微信送达证据。
+
+仅更新插件 README、图片或展示元数据、没有 ZIP 变更时，main 投稿模式重新检测全部派生包并生成明确包清单，不把空集合视作通过；每个选中包仍须完整静态与隔离检查后才能签署。

@@ -382,6 +382,10 @@ def main():
                 entries = verify_entries(root, data, protocol_data)
                 immutable(entries, base, root)
                 reported = only_changed_packages(entries, paths) if args.only_changed else entries
+                if not reported:
+                    # 仅更新卡片资料也会进入投稿模式；完整复检比空包集合放行或绕过签署更安全。
+                    reported = entries
+                    report['selection_reason'] = 'no package bytes changed; rechecking all derived entries'
                 report['entries'] = entries
                 report['subjects'] = subjects(output, entries, root, reported)
                 report['status'] = 'passed'
