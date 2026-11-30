@@ -313,7 +313,7 @@ class IsolationTests(unittest.TestCase):
             argv = ['isolated.py', '--report', str(report), '--packages', str(root / 'packages'),
                     '--output', str(output)]
             with patch.object(isolated, 'load_pin',
-                              side_effect=isolated.Blocked('runtime_pin_pending', 'PENDING_BINDING')):
+                              side_effect=isolated.Blocked('runtime_pin_pending', 'PENDING_REAL_IMAGE')):
                 with patch.object(sys, 'argv', argv):
                     code = isolated.main()
             self.assertEqual(code, 2)
@@ -465,7 +465,8 @@ class IsolationTests(unittest.TestCase):
                     self.assertEqual(raised.exception.code, expected)
 
             no_checks = json.loads(json.dumps(body))
-            no_checks['checks'] = {'schema': True, 'timeout': False, 'cancellation': True, 'revocation': True}
+            no_checks['checks'] = {name: True for name in isolated.CHECK_NAMES}
+            no_checks['checks']['timeout'] = False
             no_checks['auth']['mac'] = hmac.new(secret.encode(), isolated.mac_text(no_checks, secret).encode(),
                                                 hashlib.sha256).hexdigest()
             with self.assertRaisesRegex(isolated.Blocked, 'checks did not all pass'):

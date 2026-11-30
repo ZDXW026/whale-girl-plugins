@@ -5,9 +5,9 @@
  *   群内/私聊「点歌」→ cover CLI 落单 → task.tick@1 轮询 → breeze-prep/seed-vc 渲染。
  *
  * 和旧 Api 4 最大的区别：
- *   - 新协议没有 plugin/pre_reply 的「唤醒」控制，也没有音频文件投递能力；
+ *   - 新协议没有 plugin/pre_reply 的「唤醒」控制；原音频由独立宿主能力投递；
  *     聊天内命令只在宿主已决定回复时进入 chat.pre_reply@1（例如私聊、@、主人）；
- *     翻唱音频无法作为微信语音发出，只能发一句文本提示，成品留在本机 cover 数据目录。
+ *     翻唱音频通过宿主 message.sendCover@1 原样播放；插件只传 coverId，不传路径。
  *   - 没有 whale.* / /api/* / 宿主 config 读取；所有对外消息走 host.call('message.send@1')。
  *   - 没有 state 注入：去重、auto-state、锁都写插件自己的 data 目录（process.cwd()）。
  */
@@ -38,7 +38,7 @@ const SING_RE = /^(?:唱|唱一个|唱一首|来一段|发歌|发一下|听歌|�
 const ORDER_RE = new RegExp('^(?:' + PREFIXES.join('|') + ')[\\s:：,，]*(.*)$', 'i');
 
 // 微信 UIA 发送会把换行压成空格，菜单必须写成一行，用「；」分隔。
-const MENU_TEXT = '点歌：点歌 歌名；指定原唱：点歌 歌名 - 歌手；自动下载并做 54 秒 breezeblue 音色翻唱（成品留在本机，新协议不能发微信语音）；看队列：点歌单；撤单：取消点歌 歌名';
+const MENU_TEXT = '点歌：点歌 歌名；指定原唱：点歌 歌名 - 歌手；自动下载并做 54 秒 breezeblue 音色翻唱并发语音；看队列：点歌单；撤单：取消点歌 歌名';
 
 const STALE_MS = 15 * 60 * 1000;
 const IDLE_STALL_MS = 6 * 60 * 1000;
@@ -153,7 +153,7 @@ function progressText(order, elapsedMs, hint, settings) {
       ? `（第 ${chunk} 段，${Number(hint.step)}/${Number(hint.total)} 步）`
       : `（${Number(hint.step)}/${Number(hint.total)} 步）`;
   }
-  return `《${order.song}》进度：已 ${mins} 分钟，${stage}${detail}。完成后会提示（新协议不能发翻唱音频）。`;
+  return `《${order.song}》进度：已 ${mins} 分钟，${stage}${detail}。完成后会发翻唱语音。`;
 }
 
 function loadAuto() {
@@ -220,6 +220,14 @@ async function sendText(host, chatId, text, options = {}) {
   if (options.name) payload.name = String(options.name).slice(0, 80);
   if (options.chatType) payload.chatType = options.chatType;
   return host.call('message.send@1', payload);
+}
+
+async function sendCover(host, chatId, coverId, options = {}) {
+  if (!host || typeof host.call !== 'function') throw error('host_unavailable');
+  const payload = { chatId: String(chatId || ''), coverId: String(coverId || '') };
+  if (options.name) payload.name = String(options.name).slice(0, 80);
+  if (options.chatType) payload.chatType = options.chatType;
+  return host.call('message.sendCover@1', payload);
 }
 
 function groupTarget(order) {
@@ -350,9 +358,7 @@ async function deliverReady(host, settings, order, state) {
   if (!host || !target) return false;
   if (state.sent && state.sent[order.id]) return true;
   try {
-    await sendText(host, target.id,
-      `《${order.song}》的翻唱做好了，但 whale-plugin/1 不能把音频文件投递成微信语音；成品留在本机 cover 数据目录。`,
-      { name: target.name, chatType: 'group' });
+    await sendCover(host, target.id, order.id, { name: target.name, chatType: 'group' });
   } catch { return false; }
   state.sent = state.sent || {};
   state.sent[order.id] = Date.now();
@@ -589,7 +595,7 @@ async function reply(host, message, text) {
 function okText(order, position) {
   const pos = Number(position) || 0;
   const tail = pos ? `排第 ${pos} 位` : '排队里';
-  return `收到～《${order.song}》${tail}，我自己找原曲；做好后会提示（新协议不能发翻唱音频）。`;
+  return `收到～《${order.song}》${tail}，我自己找原曲；做好后会发翻唱语音。`;
 }
 
 async function handleOrder(host, message, settings, parsed) {
@@ -701,7 +707,7 @@ async function handleList(host, message, settings) {
     await reply(host, message, '这个群还没人点歌，发「点歌 歌名」试试。');
     return;
   }
-  const label = { pending: '排队', making: '制作中', ready: '成品（无法发语音）' };
+  const label = { pending: '排队', making: '制作中', ready: '成品' };
   const parts = active.slice(0, 5).map((order) => {
     const artist = order.artist ? ' / ' + order.artist : '';
     const who = order.requester ? ' ← ' + order.requester : '';
@@ -750,9 +756,15 @@ async function handleSing(host, message, settings, wanted) {
       : '这个群还没有唱好的歌，先点一首吧。');
     return;
   }
-  // 诚实提示：新协议没有音频文件投递；不能再用 whale.sendVoice('[[cover:id]]')。
-  await reply(host, message,
-    `《${target.song}》已经做好，但 whale-plugin/1 不能把翻唱音频作为微信语音发出；成品留在本机 cover 数据目录，请手动播放。`);
+  try {
+    await sendCover(host, chatFor(message), target.id, {
+      name: nameFor(message),
+      chatType: message.chatType === 'group' ? 'group' : 'private',
+    });
+    await reply(host, message, `来了～《${target.song}》`);
+  } catch {
+    await reply(host, message, '这段没发出去，等会儿再试。');
+  }
 }
 
 async function handlePreReply(input, ctx) {
@@ -765,7 +777,7 @@ async function handlePreReply(input, ctx) {
   if (!text) return { action: 'pass' };
 
   if (settings.onlyGroup && message.chatType !== 'group') {
-    // 私聊默认不接管点歌，但「唱 歌名」保留；没有音频投递，只回文本说明。
+    // 私聊默认不接管点歌，但「唱 歌名」保留并走受控原音频投递。
     const privateSing = SING_RE.exec(text);
     if (!privateSing) return { action: 'pass' };
     await handleSing(host, message, settings, privateSing[1].trim());

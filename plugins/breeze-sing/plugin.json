@@ -4,9 +4,9 @@
   "id": "breeze-sing",
   "name": "Breezeblue 翻唱（新协议）",
   "author": "Mz'yuu",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minAppVersion": "4.3.0",
-  "description": "保留点歌落单、副歌渲染、队列轮询与文本提示；受 whale-plugin/1 限制，聊天内点歌只在宿主已决定回复时触发，且翻唱音频不能作为微信语音发送。",
+  "description": "保留点歌落单、副歌渲染、队列轮询与受控原音频语音发送；聊天内点歌只在宿主已决定回复时触发，原音频由宿主配置的 cover.dataRoot 授权根安全解析。",
   "entry": "plugin.js",
   "runtime": "node-full",
   "provides": {
@@ -15,7 +15,8 @@
     "tool.run@1": { "mode": "tool", "scope": "manual" }
   },
   "calls": [
-    "message.send@1"
+    "message.send@1",
+    "message.sendCover@1"
   ],
   "settingsSchema": {
     "type": "object",

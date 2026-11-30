@@ -1,10 +1,11 @@
 # 群聊安静模式（quiet-group）
 
-- 等级：**4 级 · Node.js（完整系统权限）**
+- 等级：**3 级 · 受限 Wasm**
+- 入口：`plugin.wasm`（导入模块 `whale_plugin`）
 - 扩展点：`chat.pre_reply@1`（`gate`，`scope: all`）
 - 调用：无（`calls: []`）；不联网、不读写文件、不监听端口、不调用 `/api/*`
 - 最低客户端：鲸鲸 4.3.0
-- 版本：1.1.1（旧 Api 4 的 1.0.0 → whale-plugin/1）
+- 版本：1.2.0（旧 Api 4 的 1.0.0 与 4 级迁移版 1.1.1 的行为基线）
 
 ## 行为
 
@@ -19,14 +20,13 @@
 
 ## 与旧版逐条差异
 
-1. **入口协议**：旧 `Api 4 / Hooks: chat.pre_reply` 改为 `whale-plugin/1` 的 `chat.pre_reply@1` gate；旧 `Permissions: system.full` 改为 4 级 Node 授权，安装/启用时必须确认完整系统权限。
-2. **清单字段**：删除旧 `Id/Name/Api/Kind/Hooks/Permissions/ResultLabel/Settings` 等字段，改为新协议 `format/level/id/name/author/version/minAppVersion/description/entry/runtime/provides/calls/settingsSchema/executionTimeoutMs`。
-3. **`replyToBot` 已可用**：`chat.pre_reply.input@1` 的 `message` 里有可选的布尔 `replyToBot`（宿主 `providerMessage()` 用 `Boolean(msg.replyToBot)` 归一，所以插件拿到的要么是 `true`、要么是 `false`，不会是别的类型）。**何时为 `true`**：桥接把 `reply_to_bot` / `replyToBot` / `quote_from_bot` / `is_reply_to_bot` 任一标记映射上来（`src/adapters/gateway.js`），也就是这条消息确实是「引用回复机器人」；桥接没给标记时是 `false`，按普通群消息处理。引用回复机器人的群消息会按旧版语义放行，`atMe` 仍照旧放行。迁移期曾有一段时间没有该字段，插件当时保留的读取分支现在直接生效，**旧包（`legacy/` 的 Api 4 版）不需要改**。
-4. **设置迁移**：旧 `Settings[0].Key = groups` 改为 `settingsSchema.properties.groups`，仍是字符串、默认空；旧设置值可原样复制。
-5. **gate 语义**：多个 gate 提供者按 id 顺序询问，`pass` 继续，首个 `skip`/`wake` 生效；本插件只返回 `pass`/`skip`。提供者报错由宿主按 `pass` 处理（fail-open），不会因插件故障静默吞掉主人消息。
-6. **流水线已接线**：当前宿主在 `src/pipeline/bot.js` 的判定阶段调用 `chat.pre_reply@1`（宿主基础闸之后、`wake` 早退之前），本插件不需要额外接入即可生效；`wake` 由其它 gate 插件使用，本插件不返回 `wake`。
-7. **打包内容**：ZIP 只含 `plugin.json` 与 `plugin.js`；`legacy/` 下的旧 `Api 4` 两个文件仅留档，不进入 ZIP。
-8. **旧 `groups` 空值**语义不变：空名单=全部 pass；不再有“插件自带默认群”的行为。
+1. **等级降级**：1.1.1 的 4 级 Node.js 入口降为 3 级 `wasm-restricted`；manifest 的 `level`、`entry`、`runtime` 同步改为 3 / `plugin.wasm` / `wasm-restricted`，`calls` 仍为 `[]`。
+2. **行为基线不变**：仍以 `origin/main` 的 `chat.pre_reply` 逻辑为准：只看 `platform/chatType/chatId/atMe/replyToBot` 与 `settings.groups`，命中名单内普通群消息返回 `skip`，明确 @ 或引用回复机器人返回 `pass`。
+3. **WasM 输入信封**：未声明 `compat`，因此使用新信封 `{capability,input,settings,state}`，导入模块名固定为 `whale_plugin`；不使用旧 `whale` 别名。
+4. **源码可审查**：`src/reference.js` 保留同逻辑 JS 参考实现，`src/wasm.js` 用 Node 手写 Wasm 字节，`build.js` 生成 `plugin.wasm`；没有使用 WAT 工具链或字符串 fixture。
+5. **设置迁移**：`settingsSchema.properties.groups` 仍是可选字符串，无 `default`、无 `required`；空名单表示全部沿用宿主规则。
+6. **gate 语义**：多个 gate 提供者按 id 顺序询问，`pass` 继续，首个 `skip` 生效；本插件不返回 `wake`。Wasm 异常由宿主按 gate fail-open 处理。
+7. **打包内容**：ZIP 只含 `plugin.json` 与 `plugin.wasm`；`legacy/` 下的旧 Api 4 文件仅留档，不进入 ZIP。
 
 ## 设置示例
 
@@ -38,7 +38,8 @@
 
 ## 打包与校验
 
-```bash
+```powershell
+node build.js
 node scripts/package.js plugins/quiet-group
 python validate.py --root . --json
 ```

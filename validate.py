@@ -63,6 +63,9 @@ ISO_TIME = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:\d{2}|Z)
 V5_ENTRY_KEYS = {'manifest', 'manifestSha256', 'package', 'display'}
 V5_PACKAGE_KEYS = {'path', 'download', 'sha256', 'bytes'}
 V5_DISPLAY_KEYS = {'readme', 'images', 'updatedAt', 'donation'}
+PROVENANCE_KEYS = {'publisher', 'source'}
+SOURCE_REPOSITORY = re.compile(
+    r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\.{1,2}$)[A-Za-z0-9_.-]{1,100}', re.ASCII)
 RESERVED_IDS = {'con', 'prn', 'aux', 'nul', 'com1', 'com2', 'com3', 'com4',
                 'com5', 'com6', 'com7', 'com8', 'com9', 'lpt1', 'lpt2', 'lpt3',
                 'lpt4', 'lpt5', 'lpt6', 'lpt7', 'lpt8', 'lpt9'}
@@ -158,6 +161,42 @@ def package_bytes(root, entry):
         return response.read((NATIVE_LIMIT if entry.get('Api') == 4 else LIMIT) + 1)
 
 
+def check_provenance(root, entry, package_data, manifest_bytes):
+    """Bind a legacy Api 3/4 provenance file to this exact package and plugin path."""
+    plugin_id = entry['Id']
+    version = entry['Version']
+    file = Path(root) / 'provenance' / f'{plugin_id}-{version}.json'
+    check(file.is_file() and not file.is_symlink() and not file.parent.is_symlink()
+          and file.stat().st_size <= 8192, 'Api 3/4 requires provenance')
+    proof = strict_loads(file.read_bytes(), f'provenance/{file.name}')
+    check(isinstance(proof, dict) and set(proof) == PROVENANCE_KEYS,
+          'invalid provenance fields')
+    publisher = proof['publisher']
+    source = proof['source']
+    check(isinstance(publisher, dict) and set(publisher) == {'login', 'id'}
+          and isinstance(publisher['login'], str)
+          and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}', publisher['login'])
+          and type(publisher['id']) is int and publisher['id'] > 0,
+          'invalid publisher identity')
+    check(isinstance(source, dict) and set(source) == {'repository', 'commit', 'path'}
+          and isinstance(source['repository'], str)
+          and SOURCE_REPOSITORY.fullmatch(source['repository'])
+          and isinstance(source['commit'], str) and re.fullmatch(r'[a-f0-9]{40}', source['commit']),
+          'invalid source identity')
+    expected_sources = {f'plugins/{plugin_id}', plugin_id}
+    check(source['path'] in expected_sources,
+          f'source.path must bind to plugins/{plugin_id} or {plugin_id}')
+    expected_package = f'packages/{plugin_id}-{version}.zip'
+    manifest_sha = sha256(manifest_bytes)
+    return {
+        'publisher': publisher,
+        'source': source,
+        'packagePath': expected_package,
+        'packageSha256': sha256(package_data),
+        'manifestSha256': manifest_sha,
+    }
+
+
 def check_capabilities(entry, api, persona=False):
     """按目录校验 Api / Kind / HostAction（Api 3 还校验 Hooks 与 Permissions）。"""
     check(type(entry['Api']) is int and entry['Api'] == api, 'invalid Api for this catalog')
@@ -236,6 +275,8 @@ def check_entry(root, entry, api, seen, persona=False):
         manifest = json.loads(package.read('plugin.json'))
         check(manifest == {k: v for k, v in entry.items() if k not in CATALOG_ONLY},
               'package manifest differs from catalog')
+        if api in (3, 4):
+            check_provenance(root, entry, data, package.read('plugin.json'))
         if persona:
             preset = json.loads(package.read(payload))
             check(isinstance(preset, dict) and set(preset) == {'customPrompt'}
@@ -870,7 +911,6 @@ def check_v5_entry(root, entry, registry, seen, legacy_ids, report):
     manifest = entry['manifest']
     check_v5_manifest(manifest, registry, f'{where}/{entry.get("manifest", {}).get("id", "?")}')
     plugin_id = manifest['id']
-    check(plugin_id not in legacy_ids, f'{where}: id {plugin_id} already exists in an Api 1-4 catalog')
     version = manifest['version']
     check(re.fullmatch(r'[a-fA-F0-9]{64}', str(entry['manifestSha256'])),
           f'{where}.{plugin_id}: manifestSha256 must be a SHA-256')

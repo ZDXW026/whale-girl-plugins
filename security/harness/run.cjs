@@ -9,7 +9,8 @@
  *   2. installs the candidate with a synthetic grant into a temp data directory;
  *   3. drives the real pinned UnifiedPluginRuntime + UnifiedCapabilityDispatcher;
  *   4. invokes every provider the manifest declares and lets the host validate output;
- *   5. checks timeout, cancellation and grant revocation behaviour;
+ *   5. checks timeout, cancellation, grant revocation, state and the real
+ *      task-authorization bridge;
  *   6. answers host.call with synthetic, schema-shaped values only (no send, no
  *      network, no file or process side effects);
  *   7. prints exactly one authenticated result line.
@@ -39,18 +40,41 @@ const MAX_RESULT_BYTES = 1536 * 1024;
 const MAX_OUTPUT_JSON = 64 * 1024;
 const MIN_BUDGET_MS = 5000;
 const MAX_BUDGET_MS = 180000;
-const CHECK_NAMES = Object.freeze(['schema', 'timeout', 'cancellation', 'revocation']);
+const CHECK_NAMES = Object.freeze(['schema', 'timeout', 'cancellation', 'revocation', 'state', 'authorization']);
 // Files this adapter itself needs. A pin that does not cover them cannot be
 // treated as verified: the host must re-pin and re-hash before flipping state.
 const REQUIRED_RUNTIME_FILES = Object.freeze([
   'src/services/capabilitySchema.js',
+  'src/services/isolatedRunner.js',
   'src/services/pluginProtocol.js',
   'src/services/pluginProtocolRegistry.json',
+  'src/services/pluginTaskAuthorization.js',
   'src/services/unifiedCapabilityDispatcher.js',
   'src/services/unifiedPluginRuntime.js',
   'src/services/unifiedPluginWorker.js',
   'src/services/unifiedWasm.js',
   'src/services/unifiedWasmWorker.js',
+]);
+const REQUIRED_PROVIDERS = Object.freeze([
+  'app.start@1',
+  'app.stop@1',
+  'chat.before_send@1',
+  'chat.dispatched@1',
+  'chat.generate@1',
+  'chat.handle@1',
+  'chat.pre_reply@1',
+  'chat.prompt@1',
+  'chat.received@1',
+  'chat.reply@1',
+  'chat.search@1',
+  'task.tick@1',
+  'tool.run@1',
+]);
+const STATE_PROVIDERS = Object.freeze([
+  'chat.pre_reply@1',
+  'chat.prompt@1',
+  'chat.before_send@1',
+  'chat.reply@1',
 ]);
 const SILENT_LOGGER = Object.freeze({ info() {}, warn() {} });
 const ID = /^[a-z][a-z0-9-]{0,47}$/;
@@ -220,6 +244,61 @@ function verifyPinnedRuntime(pin, runtimeDir) {
   return sha256(JSON.stringify(Object.keys(hashes).sort().map(name => [name, hashes[name]])));
 }
 
+function verifyProtocolContract(pin, registry) {
+  const contract = pin && pin.contract;
+  if (!isObject(contract)) throw failure('runtime_pin_invalid', 'pinned runtime has no protocol contract metadata');
+  if (!isObject(registry) || !isObject(registry.providers) || !isObject(registry.calls) || !isObject(registry.levels)) {
+    throw failure('runtime_pin_abi_mismatch', 'pinned runtime registry does not expose providers/calls/levels');
+  }
+  const providers = Object.keys(registry.providers).sort();
+  const states = STATE_PROVIDERS.filter(name => Object.hasOwn(registry.providers, name));
+  const requiredProviders = Array.from(REQUIRED_PROVIDERS).sort();
+  const pinnedRequired = Array.isArray(contract.requiredProviders) ? contract.requiredProviders.slice().sort() : [];
+  const pinnedStates = Array.isArray(contract.stateProviders) ? contract.stateProviders.slice().sort() : [];
+  const missing = requiredProviders.filter(name => !Object.hasOwn(registry.providers, name));
+  if (missing.length || JSON.stringify(pinnedRequired) !== JSON.stringify(requiredProviders)) {
+    throw failure('runtime_pin_abi_mismatch', 'pinned runtime is missing a required 4.3 provider');
+  }
+  if (contract.protocol !== registry.format
+      || contract.providerSetSha256 !== sha256(JSON.stringify(providers))
+      || contract.registrySha256 !== pin.files['src/services/pluginProtocolRegistry.json']) {
+    throw failure('runtime_pin_abi_mismatch', 'runtime pin provider metadata does not match the 4.3 ABI');
+  }
+  if (JSON.stringify(states.sort()) !== JSON.stringify(Array.from(STATE_PROVIDERS).sort())
+      || JSON.stringify(pinnedStates) !== JSON.stringify(Array.from(STATE_PROVIDERS).sort())) {
+    throw failure('runtime_pin_abi_mismatch', 'runtime pin state metadata does not match the 4.3 ABI');
+  }
+  for (const name of STATE_PROVIDERS) {
+    const rule = registry.providers[name];
+    if (!schemaHasProperty(registry, rule.inputSchema, 'state')
+        || !schemaHasProperty(registry, rule.outputSchema, 'state')) {
+      throw failure('runtime_pin_abi_mismatch', 'state provider lacks its state schema: ' + name);
+    }
+  }
+  return {
+    providerCount: providers.length,
+    callCount: Object.keys(registry.calls).length,
+    levelCount: Object.keys(registry.levels).length,
+    requiredProviders: requiredProviders.length,
+    stateProviders: Array.from(STATE_PROVIDERS).sort(),
+  };
+}
+
+function schemaHasProperty(registry, schema, property, depth = 0) {
+  if (depth > 16) return false;
+  if (typeof schema === 'string') {
+    const named = registry.schemas && registry.schemas[schema];
+    return named ? schemaHasProperty(registry, named, property, depth + 1) : false;
+  }
+  if (!isObject(schema)) return false;
+  if (schema.$ref !== undefined) {
+    const name = String(schema.$ref).replace(/^#\/schemas\//, '');
+    const named = registry.schemas && registry.schemas[name];
+    return named ? schemaHasProperty(registry, named, property, depth + 1) : false;
+  }
+  return isObject(schema.properties) && Object.hasOwn(schema.properties, property);
+}
+
 /**
  * Deterministic schema-shaped fixture. Not a validator: the real host validates
  * plugin output. This only gives providers realistic, bounded inputs and gives
@@ -374,8 +453,12 @@ async function expectCode(promise, expected) {
   return false;
 }
 
-async function behaviourChecks({ runtime, flow, registry, capability, grantFile, originalGrant }) {
-  const checks = { schema: false, timeout: false, cancellation: false, revocation: false };
+function emptyChecks() {
+  return Object.fromEntries(CHECK_NAMES.map(name => [name, false]));
+}
+
+async function behaviourChecks({ runtime, flow, registry, capability, grantFile, originalGrant, runtimeDir }) {
+  const checks = emptyChecks();
   if (!flow || !capability) return checks;
   const rule = registry.providers[capability];
   const input = synthSchema(registry, rule.inputSchema, 0);
@@ -384,15 +467,36 @@ async function behaviourChecks({ runtime, flow, registry, capability, grantFile,
   const controller = new AbortController();
   controller.abort();
   checks.cancellation = await expectCode(runtime.invoke(flow, capability, input, { signal: controller.signal }), 'capability_aborted');
+
+  const stateScope = 'isolation\u0000state\u0000probe';
+  runtime.saveSessionState(flow, stateScope, { probe: 'state' });
+  const storedState = runtime.getSessionState(flow, stateScope);
+  checks.state = storedState.probe === 'state';
+
+  const bridge = require(path.join(runtimeDir, 'src/services/pluginTaskAuthorization.js'));
+  const authorization = bridge.capturePluginAuthorization(flow);
+  const authCall = Array.isArray(flow.calls) && flow.calls.length ? flow.calls[0] : 'model.complete@1';
+  const authItem = { ...authorization, pluginCall: authCall };
+  checks.authorization = Array.isArray(flow.calls) && flow.calls.length
+    ? bridge.isPluginTaskAuthorized(runtime, authItem) === true
+    : bridge.isPluginTaskAuthorized(runtime, authItem) === false;
   try {
     const revoked = JSON.parse(originalGrant.toString('utf8'));
     revoked.enabled = false;
     fs.writeFileSync(grantFile, JSON.stringify(revoked), { mode: 0o600 });
     checks.revocation = await expectCode(runtime.invoke(flow, capability, input), 'grant_revoked');
+    checks.authorization = checks.authorization && bridge.isPluginTaskAuthorized(runtime, authItem) === false;
+    runtime.installed();
+    checks.state = checks.state && Object.keys(runtime.getSessionState(flow, stateScope)).length === 0;
   } finally {
     fs.writeFileSync(grantFile, originalGrant, { mode: 0o600 });
   }
   if (!runtime.isApproved(flow)) checks.revocation = false;
+  if (Array.isArray(flow.calls) && flow.calls.length) {
+    checks.authorization = checks.authorization && bridge.isPluginTaskAuthorized(runtime, authItem) === true;
+  }
+  if (!checks.revocation || !checks.authorization) checks.authorization = false;
+  if (Object.keys(runtime.getSessionState(flow, stateScope)).length !== 0) checks.state = false;
   return checks;
 }
 
@@ -415,6 +519,7 @@ async function main() {
     if (!isObject(registry) || registry.format !== 'whale-plugin/1' || !isObject(registry.levels)) {
       throw failure('runtime_pin_format_mismatch', 'pinned runtime registry is not whale-plugin/1');
     }
+    const protocol = verifyProtocolContract(pin, registry);
 
     const manifestBytes = readBounded(path.join(candidateDir, 'plugin.json'),
       Number.isInteger(registry.limits && registry.limits.maxManifestBytes) ? registry.limits.maxManifestBytes : 32768);
@@ -489,26 +594,32 @@ async function main() {
       subject,
       runtime_digest: runtimeDigest,
       runtime_files: Object.keys(pin.files).length,
+      protocol,
       host_calls: hostCalls.seen.slice().sort(),
       host_call_count: hostCalls.count,
+      state_check: 'runtime-store-and-revoke-cleanup',
+      authorization_mode: Array.isArray(flow.calls) && flow.calls.length
+        ? 'declared-call-positive-and-revoked' : 'no-declared-call-negative-only',
       providers: outcome.rows,
       limits: { budget_ms: budget, provider_timeout_ms: timeoutMs },
     };
     if (outcome.failed) {
       const row = outcome.rows[outcome.rows.length - 1];
       emit(blocked('provider_failed', 'declared provider did not pass: ' + safeText(outcome.failed, 64), {
-        ...base, checks: { schema: false, timeout: false, cancellation: false, revocation: false },
+        ...base, checks: emptyChecks(),
       }));
       return;
     }
 
     const firstCapability = providerNames(manifest)[0] || '';
     const checks = await behaviourChecks({
-      runtime, flow, registry, capability: firstCapability, grantFile: installed.grantFile, originalGrant: installed.originalGrant,
+      runtime, flow, registry, capability: firstCapability, grantFile: installed.grantFile,
+      originalGrant: installed.originalGrant, runtimeDir,
     });
     await runtime.stop();
     if (!CHECK_NAMES.every(name => checks[name] === true)) {
-      emit(blocked('isolation_checks_failed', 'timeout/cancellation/revocation checks did not all pass', { ...base, checks }));
+      emit(blocked('isolation_checks_failed',
+        'timeout/cancellation/revocation/state/authorization checks did not all pass', { ...base, checks }));
       return;
     }
     emit(passed({ ...base, checks, reason: 'every declared provider ran in the pinned runtime; synthetic host calls only' }));
@@ -531,4 +642,4 @@ if (require.main === module) {
 }
 
 module.exports = { MARKER, RESULT_SCHEMA, CHECK_NAMES, REQUIRED_RUNTIME_FILES, synthSchema, macText, macTextFor,
-  verifyPinnedRuntime };
+  verifyPinnedRuntime, verifyProtocolContract };

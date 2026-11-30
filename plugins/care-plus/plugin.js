@@ -18,6 +18,9 @@ const DEFAULTS = {
 
 const STATE_NAME = "care-plus-state.json";
 const LOCK_NAME = "care-plus.lock";
+const SHARED_LEDGER_NAME = "care-shared-ledger.json";
+const SHARED_LOCK_NAME = "care-shared-ledger.lock";
+const SHARED_COOLDOWN_MS = 10 * 60 * 1000;
 // 锁只防同一插件的并发 tick；worker 被杀会留下锁文件，超过这个时间就当陈旧锁接管。
 const LOCK_TTL_MS = 15 * 60 * 1000;
 // 两次 tick 间隔超过它，视为「宿主重启过」，重新计启动静默；避免持久化后静默永不生效。
@@ -101,10 +104,23 @@ function normalizeState(raw) {
   const state = {
     firstSeenAt: Number.isFinite(Number(value.firstSeenAt)) ? Number(value.firstSeenAt) : 0,
     lastTickAt: Number.isFinite(Number(value.lastTickAt)) ? Number(value.lastTickAt) : 0,
+    takeoverPaused: value.takeoverPaused === true,
     day: typeof value.day === "string" ? value.day : "",
     sentToday: Number.isFinite(Number(value.sentToday)) ? Math.max(0, Math.trunc(Number(value.sentToday))) : 0,
     sessions: {},
+    adviceTarget: null,
   };
+  const advice = value.adviceTarget && typeof value.adviceTarget === "object" && !Array.isArray(value.adviceTarget)
+    ? value.adviceTarget : null;
+  if (advice) {
+    const wxid = String(advice.wxid || "").slice(0, 120);
+    if (wxid) state.adviceTarget = {
+      wxid: wxid,
+      name: String(advice.name || wxid).slice(0, 80),
+      isGroup: advice.isGroup === true || /@chatroom$/i.test(wxid),
+      at: Number.isFinite(Number(advice.at)) ? Number(advice.at) : 0,
+    };
+  }
   const sessions = value.sessions && typeof value.sessions === "object" && !Array.isArray(value.sessions)
     ? value.sessions : {};
   for (const [chatId, item] of Object.entries(sessions)) {
@@ -189,6 +205,103 @@ function releaseLock() {
   try { fs.rmSync(lockPath(), { force: true }); } catch { /* ignore */ }
 }
 
+function sharedDir() { return path.resolve(stateDir(), "..", ".."); }
+function sharedLedgerPath() { return path.join(sharedDir(), SHARED_LEDGER_NAME); }
+function sharedLockPath() { return path.join(sharedDir(), SHARED_LOCK_NAME); }
+
+function normalizeLedger(raw) {
+  const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const ledger = { targets: {} };
+  const targets = value.targets && typeof value.targets === "object" && !Array.isArray(value.targets)
+    ? value.targets : {};
+  for (const [chatId, item] of Object.entries(targets)) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const id = String(chatId).slice(0, 120);
+    const at = Number(item.at);
+    const by = typeof item.by === "string" ? item.by.slice(0, 48) : "";
+    if (!id || !by || !Number.isFinite(at) || at <= 0) continue;
+    ledger.targets[id] = { at: at, by: by };
+  }
+  return ledger;
+}
+
+function readSharedLedger() {
+  try {
+    return normalizeLedger(JSON.parse(fs.readFileSync(sharedLedgerPath(), "utf8").replace(/^\uFEFF/, "")));
+  } catch { return normalizeLedger({}); }
+}
+
+function writeSharedLedger(ledger) {
+  fs.mkdirSync(sharedDir(), { recursive: true });
+  const temp = sharedLedgerPath() + "." + process.pid + ".tmp";
+  fs.writeFileSync(temp, JSON.stringify(ledger));
+  try { fs.renameSync(temp, sharedLedgerPath()); } catch {
+    fs.rmSync(sharedLedgerPath(), { force: true });
+    fs.renameSync(temp, sharedLedgerPath());
+  }
+}
+
+function acquireSharedLock() {
+  try {
+    fs.mkdirSync(sharedDir(), { recursive: true });
+    const fd = fs.openSync(sharedLockPath(), "wx");
+    try { fs.writeFileSync(fd, String(process.pid)); } finally { fs.closeSync(fd); }
+    return true;
+  } catch (error) {
+    if (error && error.code === "EEXIST") {
+      try {
+        if (Date.now() - fs.statSync(sharedLockPath()).mtimeMs > 60 * 1000) {
+          fs.rmSync(sharedLockPath(), { force: true });
+          return acquireSharedLock();
+        }
+      } catch { /* 另一进程刚释放 */ }
+    }
+    return false;
+  }
+}
+
+function releaseSharedLock() {
+  try { fs.rmSync(sharedLockPath(), { force: true }); } catch { /* ignore */ }
+}
+
+function reserveSharedSend(chatId, now) {
+  const id = String(chatId || "").slice(0, 120);
+  if (!id || !acquireSharedLock()) return null;
+  try {
+    const ledger = readSharedLedger();
+    const previous = ledger.targets[id];
+    if (previous && now - previous.at < SHARED_COOLDOWN_MS) return null;
+    const reservation = { chatId: id, at: now, by: "care-plus" };
+    ledger.targets[id] = { at: now, by: reservation.by };
+    const ids = Object.keys(ledger.targets);
+    if (ids.length > 128) {
+      ids.sort((a, b) => ledger.targets[a].at - ledger.targets[b].at);
+      while (ids.length > 128) delete ledger.targets[ids.shift()];
+    }
+    writeSharedLedger(ledger);
+    return reservation;
+  } finally {
+    releaseSharedLock();
+  }
+}
+
+function rollbackSharedSend(reservation) {
+  if (!reservation || !acquireSharedLock()) return;
+  try {
+    const ledger = readSharedLedger();
+    const current = ledger.targets[reservation.chatId];
+    if (!current || current.at !== reservation.at || current.by !== reservation.by) return;
+    delete ledger.targets[reservation.chatId];
+    writeSharedLedger(ledger);
+  } finally {
+    releaseSharedLock();
+  }
+}
+
+async function setOfficialCareLease(host, action) {
+  return host.call("features.control@1", { action: action, key: "proactiveCare" });
+}
+
 function throwIfAborted(signal) {
   if (signal && signal.aborted) throw Object.assign(new Error("capability_aborted"), { code: "capability_aborted" });
 }
@@ -249,6 +362,29 @@ function sessionOf(state, chatId, now) {
   return state.sessions[id];
 }
 
+async function captureCareAdvice(host, settings, state, now) {
+  if (settings.targets.length || settings.dryRun || state.takeoverPaused) return;
+  try {
+    const advice = await host.call("care.decide@1", {
+      lastSentTs: Number(state.lastTickAt) || 0,
+      sentToday: Number(state.sentToday) || 0,
+      activeWxids: Object.keys(state.sessions || {}).slice(0, 200),
+    });
+    const target = advice && advice.due && advice.target;
+    const wxid = String((target && target.wxid) || "").slice(0, 120);
+    if (!wxid) {
+      if (state.adviceTarget && now - state.adviceTarget.at > 60 * 60 * 1000) state.adviceTarget = null;
+      return;
+    }
+    state.adviceTarget = {
+      wxid: wxid,
+      name: String(target.name || wxid).slice(0, 80),
+      isGroup: target.isGroup === true || /@chatroom$/i.test(wxid),
+      at: now,
+    };
+  } catch { /* 建议能力失败时只使用插件配置目标 */ }
+}
+
 async function dueTargets(host, settings, now, persona, state) {
   const targets = [];
   for (const chatId of settings.targets) {
@@ -263,18 +399,17 @@ async function dueTargets(host, settings, now, persona, state) {
     if (since < gapMinutes * 60000) continue;
     targets.push({ chatId: chatId, sinceMinutes: Math.floor(since / 60000), gapMinutes: gapMinutes, session: session });
   }
-  if (!targets.length) {
-    // 没有配置目标时，只把 care.decide@1 当作建议，不伪造多目标调度。
-    try {
-      const advice = await host.call("care.decide@1", {});
-      if (advice && advice.due && advice.target && advice.target.wxid) {
-        const wxid = String(advice.target.wxid).slice(0, 120);
-        if (wxid) {
-          const session = sessionOf(state, wxid, now);
-          targets.push({ chatId: wxid, sinceMinutes: null, gapMinutes: null, session: session, advice: true });
-        }
-      }
-    } catch (error) { /* 建议能力失败不影响自主目标 */ }
+  if (!targets.length && state.adviceTarget && now - state.adviceTarget.at <= 60 * 60 * 1000) {
+    const session = sessionOf(state, state.adviceTarget.wxid, now);
+    if (!session.nextAt || now >= session.nextAt) {
+      targets.push({
+        chatId: state.adviceTarget.wxid,
+        sinceMinutes: null,
+        gapMinutes: null,
+        session: session,
+        advice: true,
+      });
+    }
   }
   return targets;
 }
@@ -284,11 +419,21 @@ async function runTick(host, input, context) {
   const signal = ctx.signal;
   const settings = settingsOf((input && input.settings) || ctx.settings);
   const now = Number(input && input.now) || Date.now();
-  if (settings.maxPerDay === 0) return { ok: true, action: "tick", skipped: "daily_limit_zero" };
   if (!acquireLock()) return { ok: true, action: "tick", skipped: "busy" };
   try {
     throwIfAborted(signal);
     const state = readState();
+    if (settings.dryRun || state.takeoverPaused) {
+      try { await setOfficialCareLease(host, "release"); }
+      catch (error) { throwIfAborted(signal); throw error; }
+    } else {
+      await captureCareAdvice(host, settings, state, now);
+      persistState(state, now);
+      try { await setOfficialCareLease(host, "disable"); }
+      catch (error) { throwIfAborted(signal); throw error; }
+    }
+    if (settings.maxPerDay === 0) return { ok: true, action: "tick", skipped: "daily_limit_zero" };
+    if (state.takeoverPaused) return { ok: true, action: "tick", skipped: "official_care_restored" };
     // 宿主重启检测：两次 tick 间隔过大（或首次）就重新计启动静默；否则持久化后静默只生效一次。
     const restarted = !state.lastTickAt || now - state.lastTickAt > Math.max(settings.bootSilentMinutes * 60000, RESTART_GAP_MS);
     if (!state.firstSeenAt || restarted) state.firstSeenAt = now;
@@ -323,6 +468,8 @@ async function runTick(host, input, context) {
       return { ok: true, action: "tick", dryRun: true, chatId: target.chatId, text: best.line, candidates: ranked.map((r) => r.line) };
     }
     if (state.sentToday >= settings.maxPerDay) return { ok: true, action: "tick", skipped: "daily_limit" };
+    const reservation = reserveSharedSend(target.chatId, now);
+    if (!reservation) return { ok: true, action: "tick", skipped: "shared_recent" };
     let sent;
     try {
       // message.send@1 只接受 registry 允许的字段；不传 name（可选字段），chatType 只用 private/group。
@@ -333,11 +480,13 @@ async function runTick(host, input, context) {
       });
     } catch (error) {
       // 发送失败不计数、不推进 nextAt，下一轮可以重试；状态已落盘，不吞掉错误。
+      rollbackSharedSend(reservation);
       persistState(state, now);
       throw error;
     }
     // 只有发送调用成功返回（queued 也算排进发送队列）才计数；不把 queued 当已送达。
     state.sentToday += 1;
+    if (target.advice) state.adviceTarget = null;
     session.nextAt = now + (best.gapMinutes || settings.minIntervalMinutes) * 60000;
     session.lastUsedAt = now;
     session.lastLines = session.lastLines.concat([best.line]).slice(-MAX_LINES);
@@ -361,19 +510,45 @@ function statusPayload(settings) {
     sentToday: state.sentToday, day: state.day,
     targets: settings.targets, sessions: Object.keys(state.sessions),
     state: { file: STATE_NAME, firstSeenAt: state.firstSeenAt, lastTickAt: state.lastTickAt },
+    officialCarePaused: state.takeoverPaused,
+    sharedLedger: SHARED_LEDGER_NAME,
     settings: settings,
-    note: "官方 care 设置不可读、不可自动关闭；请手动关闭官方主动搭话，否则会双份开口。",
+    note: "运行期间用 features.control@1 临时禁用官方 proactiveCare；停止或撤权后只释放自己的 lease，不改基础配置。",
   };
 }
 
 function providerError(error, context, fallback) {
   // 取消/撤权必须原样抛出，不能伪装成一次普通失败或成功。
   if ((context && context.signal && context.signal.aborted)
-    || (error && (error.code === "capability_aborted" || error.code === "invocation_cancelled"))) throw error;
+    || (error && (error.code === "capability_aborted" || error.code === "invocation_cancelled"
+      || error.code === "grant_revoked"))) throw error;
   return fail(String((error && error.code) || fallback), String((error && error.message) || error));
 }
 
 exports.providers = {
+  "app.start@1": async (input, context) => {
+    const host = context && context.host;
+    if (!host || typeof host.call !== "function") return {};
+    const settings = settingsOf((input && input.settings) || (context && context.settings));
+    const state = readState();
+    try {
+      if (settings.dryRun || state.takeoverPaused) await setOfficialCareLease(host, "release");
+      else {
+        await captureCareAdvice(host, settings, state, Date.now());
+        persistState(state, Date.now());
+        await setOfficialCareLease(host, "disable");
+      }
+    } catch { /* observe 回调失败只影响本次接管，下一轮 tick 会再试 */ }
+    return {};
+  },
+  "app.stop@1": async (_input, context) => {
+    const host = context && context.host;
+    if (host && typeof host.call === "function") {
+      try { await setOfficialCareLease(host, "release"); }
+      catch { /* 撤权/停机后 lease 由宿主授权闭包幂等失效 */ }
+    }
+    return {};
+  },
   "task.tick@1": async (input, context) => {
     const host = context && context.host;
     if (!host || typeof host.call !== "function") return fail("host_unavailable", "宿主 SDK 不可用");
@@ -383,12 +558,28 @@ exports.providers = {
   "tool.run@1": async (input, context) => {
     const host = context && context.host;
     if (!host || typeof host.call !== "function") return fail("host_unavailable", "宿主 SDK 不可用");
-    const settings = settingsOf((context && context.settings) || (input && input.settings));
+    const settings = settingsOf((input && input.settings) || (context && context.settings));
     const action = String((input && input.action) || "status").toLowerCase();
     try {
       if (action === "status") return statusPayload(settings);
       if (action === "tick") return await runTick(host, { now: Date.now(), settings: settings }, context || {});
-      return fail("unsupported_action", "支持 status/tick（发送默认按 tick 的配置与节流）");
+      if (action === "restore") {
+        const state = readState();
+        state.takeoverPaused = true;
+        persistState(state, Date.now());
+        try { await setOfficialCareLease(host, "release"); }
+        catch (error) { return providerError(error, context, "restore_failed"); }
+        return { ok: true, action: action, takeoverPaused: true, note: "官方主动搭话已释放，插件暂停接管；再次 takeover 才会重新启用 lease。" };
+      }
+      if (action === "takeover") {
+        const state = readState();
+        state.takeoverPaused = false;
+        persistState(state, Date.now());
+        try { await setOfficialCareLease(host, "disable"); }
+        catch (error) { return providerError(error, context, "takeover_failed"); }
+        return { ok: true, action: action, takeoverPaused: false, note: "已重新取得官方 proactiveCare 的运行时禁用 lease。" };
+      }
+      return fail("unsupported_action", "支持 status/tick/restore/takeover");
     } catch (error) { return providerError(error, context, "tool_failed"); }
   },
 };

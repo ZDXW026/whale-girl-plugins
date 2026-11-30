@@ -118,6 +118,20 @@ class CatalogTests(unittest.TestCase):
         with ZipFile(path, 'w') as package:
             package.writestr('plugin.json', json.dumps(manifest))
             package.writestr('plugin.wasm', b'\x00asm\x01\x00\x00\x00')
+        if manifest['Api'] in (3, 4):
+            provenance = self.root / 'provenance'
+            provenance.mkdir(exist_ok=True)
+            (provenance / f"{manifest['Id']}-{manifest['Version']}.json").write_text(
+                json.dumps({
+                    'publisher': {'login': 'example', 'id': 123},
+                    'source': {
+                        'repository': 'example/plugin',
+                        'commit': 'a' * 40,
+                        'path': f"plugins/{manifest['Id']}",
+                    },
+                }),
+                encoding='utf-8',
+            )
         return {**manifest, 'Download': PREFIX + name,
                 'Sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
 
@@ -178,6 +192,24 @@ class CatalogTests(unittest.TestCase):
                 self.v3.write_text(json.dumps([broken_entry]), encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, 'index-v3.json entry 1: .*' + error):
                     validate(self.root)
+
+    def test_api3_provenance_must_bind_to_the_plugin_path(self):
+        manifest = {
+            'Id': 'followup', 'Version': '1.0.0', 'Name': 'Followup', 'Author': 'Author',
+            'Api': 3, 'Kind': 'message', 'MinAppVersion': '4.1.0',
+            'Description': 'Message plugin', 'ResultLabel': 'Decision',
+            'Hooks': ['chat.reply'], 'Permissions': [],
+        }
+        self.v2.write_text('[]', encoding='utf-8')
+        entry = self.write_package(manifest)
+        self.v3.write_text(json.dumps([entry]), encoding='utf-8')
+        self.assertEqual(validate(self.root), 1)
+        proof_file = self.root / 'provenance' / 'followup-1.0.0.json'
+        proof = json.loads(proof_file.read_text(encoding='utf-8'))
+        proof['source']['path'] = 'plugins/another-plugin'
+        proof_file.write_text(json.dumps(proof), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'source.path must bind to plugins/followup'):
+            validate(self.root)
 
 
 class V5Tests(unittest.TestCase):
@@ -515,25 +547,24 @@ class V5Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'missing packages|without a source package'):
             validate(self.root)
 
-    def test_duplicate_id_across_legacy_and_v5_is_rejected(self):
+    def test_same_id_can_exist_in_legacy_and_v5_catalogs(self):
         manifest = base_manifest()
         payload = "exports.providers = {};\n"
         entry = self.publish(manifest, payload)
         self.write_index([entry])
         legacy_manifest = {
-            'Id': 'example-plugin', 'Version': '1.0.0', 'Name': 'Legacy', 'Author': 'Author',
+            'Id': 'example-plugin', 'Version': '0.9.0', 'Name': 'Legacy', 'Author': 'Author',
             'Api': 1, 'Kind': 'tool', 'MinAppVersion': '4.1.0', 'Description': 'Legacy',
             'ResultLabel': 'Tool',
         }
-        package = self.root / 'packages' / 'example-plugin-1.0.0.zip'
+        package = self.root / 'packages' / 'example-plugin-0.9.0.zip'
         with ZipFile(package, 'w') as archive:
             archive.writestr('plugin.json', json.dumps(legacy_manifest))
             archive.writestr('plugin.wasm', b'\x00asm\x01\x00\x00\x00')
         legacy_entry = {**legacy_manifest, 'Download': PREFIX + package.name,
                         'Sha256': sha(package.read_bytes())}
         (self.root / 'index.json').write_text(json.dumps([legacy_entry]), encoding='utf-8')
-        with self.assertRaisesRegex(ValueError, 'already exists in an Api 1-4 catalog'):
-            validate(self.root)
+        self.assertEqual(validate(self.root), 2)
 
     # ---- machine interface ----------------------------------------------
     def test_json_report_interface(self):
@@ -611,6 +642,89 @@ class V5Tests(unittest.TestCase):
                                capture_output=True, text=True, encoding='utf-8', cwd=str(HERE))
         self.assertEqual(check.returncode, 0, check.stderr)
 
+    @unittest.skipUnless(shutil.which('node'), 'node is required for the generator test')
+    def test_build_index_generates_legacy_catalog_from_nested_source(self):
+        manifest = base_manifest()
+        payload = "exports.providers = {};\n"
+        self.publish(manifest, payload)
+
+        legacy_manifest = {
+            'Id': manifest['id'], 'Version': '0.9.0', 'Name': 'Legacy', 'Author': 'Author',
+            'Api': 1, 'Kind': 'tool', 'MinAppVersion': '4.1.0', 'Description': 'Legacy',
+            'ResultLabel': 'Tool',
+        }
+        legacy_dir = self.root / 'plugins' / manifest['id'] / 'legacy'
+        legacy_dir.mkdir()
+        (legacy_dir / 'plugin.json').write_text(json.dumps(legacy_manifest), encoding='utf-8')
+        (legacy_dir / 'plugin.wasm').write_bytes(b'\x00asm\x01\x00\x00\x00')
+        legacy_package = self.root / 'packages' / 'example-plugin-0.9.0.zip'
+        with ZipFile(legacy_package, 'w') as archive:
+            archive.writestr('plugin.json', json.dumps(legacy_manifest))
+            archive.writestr('plugin.wasm', b'\x00asm\x01\x00\x00\x00')
+        latest_manifest = {**legacy_manifest, 'Version': '0.10.0'}
+        latest_package = self.root / 'packages' / 'example-plugin-0.10.0.zip'
+        with ZipFile(latest_package, 'w') as archive:
+            archive.writestr('plugin.json', json.dumps(latest_manifest))
+            archive.writestr('plugin.wasm', b'\x00asm\x01\x00\x00\x00')
+
+        result = subprocess.run(['node', 'scripts/build-index.js', '--root', str(self.root)],
+                                capture_output=True, text=True, encoding='utf-8', cwd=str(HERE))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        legacy = json.loads((self.root / 'index.json').read_text(encoding='utf-8'))
+        self.assertEqual([(item['Id'], item['Version']) for item in legacy],
+                         [(manifest['id'], '0.9.0')])
+        self.assertEqual(legacy[0]['Sha256'], sha(legacy_package.read_bytes()))
+        self.assertEqual(validate(self.root), 2)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is required for the generator test')
+    def test_build_index_accepts_provenance_bound_package_without_legacy_source(self):
+        manifest = base_manifest()
+        self.publish(manifest, "exports.providers = {};\n")
+        legacy_manifest = {
+            'Id': manifest['id'], 'Version': '0.10.0', 'Name': 'Legacy', 'Author': 'Author',
+            'Api': 3, 'Kind': 'message', 'MinAppVersion': '4.1.0', 'Description': 'Legacy',
+            'ResultLabel': 'Decision', 'Hooks': ['chat.reply'], 'Permissions': [],
+        }
+        package = self.root / 'packages' / 'example-plugin-0.10.0.zip'
+        with ZipFile(package, 'w') as archive:
+            archive.writestr('plugin.json', json.dumps(legacy_manifest))
+            archive.writestr('plugin.wasm', wasm_run_only(level=3))
+        (self.root / 'provenance').mkdir(exist_ok=True)
+        (self.root / 'provenance' / 'example-plugin-0.10.0.json').write_text(json.dumps({
+            'publisher': {'login': 'example', 'id': 123},
+            'source': {'repository': 'example/plugin', 'commit': 'a' * 40,
+                       'path': 'plugins/example-plugin'},
+        }), encoding='utf-8')
+        result = subprocess.run(['node', 'scripts/build-index.js', '--root', str(self.root),
+                                 '--legacy-only'], capture_output=True, text=True,
+                                encoding='utf-8', cwd=str(HERE))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        legacy = json.loads((self.root / 'index-v3.json').read_text(encoding='utf-8'))
+        self.assertEqual([(item['Id'], item['Version']) for item in legacy],
+                         [('example-plugin', '0.10.0')])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is required for the generator test')
+    def test_build_index_rejects_package_manifest_that_differs_from_reviewed_source(self):
+        manifest = base_manifest()
+        self.publish(manifest, "exports.providers = {};\n")
+        legacy_dir = self.root / 'plugins' / manifest['id'] / 'legacy'
+        legacy_dir.mkdir()
+        source_manifest = {
+            'Id': manifest['id'], 'Version': '0.9.0', 'Name': 'Reviewed', 'Author': 'Author',
+            'Api': 1, 'Kind': 'tool', 'MinAppVersion': '4.1.0', 'Description': 'Source',
+            'ResultLabel': 'Tool',
+        }
+        (legacy_dir / 'plugin.json').write_text(json.dumps(source_manifest), encoding='utf-8')
+        package_manifest = {**source_manifest, 'Name': 'Package'}
+        with ZipFile(self.root / 'packages' / 'example-plugin-0.9.0.zip', 'w') as archive:
+            archive.writestr('plugin.json', json.dumps(package_manifest))
+            archive.writestr('plugin.wasm', b'\x00asm\x01\x00\x00\x00')
+        result = subprocess.run(['node', 'scripts/build-index.js', '--root', str(self.root),
+                                 '--legacy-only'], capture_output=True, text=True,
+                                encoding='utf-8', cwd=str(HERE))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('plugin.json 不一致', result.stderr)
+
 
     # ---- task-69: 新扩展点 / gate / 爱发电契约 ----
     def test_new_level3_providers_are_allowed_with_their_modes(self):
@@ -651,6 +765,19 @@ class V5Tests(unittest.TestCase):
         manifest = base_manifest(level=3, provides={'chat.prompt@1': {'mode': 'enhance', 'scope': 'all'}},
                                  calls=['status.read@1'])
         self.assert_rejected(manifest, wasm_run_only(level=3), pattern='not allowed at this level')
+
+    def test_cover_send_call_is_registered_without_path_inputs(self):
+        document = json.loads((self.root / 'protocol.json').read_text(encoding='utf-8'))
+        registry = document['registry']
+        self.assertIn('message.sendCover@1', registry['levels']['4']['calls'])
+        self.assertEqual(registry['calls']['message.sendCover@1']['inputSchema'],
+                         'message.sendCover.input@1')
+        schema = registry['schemas']['message.sendCover.input@1']
+        self.assertEqual(schema['required'], ['chatId', 'coverId'])
+        self.assertEqual(set(schema['properties']), {'chatId', 'coverId', 'name', 'chatType'})
+        self.assertFalse(schema['additionalProperties'])
+        self.publish_ok(base_manifest(calls=['message.sendCover@1']))
+        self.assertEqual(validate(self.root), 1)
 
     def test_level4_data_access_follows_level_policy(self):
         # 4 级与 3 级共用同一套 dataAccess 白名单；4 级可声明，值仍必须是策略内的。

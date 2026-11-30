@@ -4,9 +4,9 @@
   "id": "smart-care",
   "name": "智能搭话（新协议版）",
   "author": "Jy-Levent",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "minAppVersion": "4.3.0",
-  "description": "保留点名搭话、搜索增强、定时主动搭话与被无视生气；内部 config/care-state/contacts/persona/DeepSeek Key 直读全部改为 host.call 或降级，官方 care 同时开启时可能双发。",
+  "description": "保留点名搭话、搜索增强、定时主动搭话与被无视生气；care.decide 传入最近活跃会话，并与 care-plus 共用发送去重账本。官方 care 的完整软压仍受宿主能力边界限制。",
   "entry": "plugin.js",
   "runtime": "node-full",
   "provides": {

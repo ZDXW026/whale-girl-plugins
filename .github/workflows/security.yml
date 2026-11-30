@@ -17,7 +17,7 @@ on:
   pull_request_target:
     types: [opened, synchronize, reopened]
   push:
-    branches: [main]
+    branches: [main, 'feat/4.3']
   workflow_dispatch:
 
 permissions:
@@ -46,7 +46,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
       - name: 隔离适配器语法自检（不执行候选代码）
         run: |
           set -euo pipefail

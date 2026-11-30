@@ -17,7 +17,7 @@ from zipfile import ZipFile
 
 TRUSTED = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TRUSTED))
-from validate import CATALOGS, PREFIX, check, check_entry  # noqa: E402
+from validate import CATALOGS, PREFIX, check, check_entry, check_provenance  # noqa: E402
 
 CATALOG_NAMES = (*CATALOGS, 'index-personas.json')
 MAX_ENTRIES = 64
@@ -152,26 +152,32 @@ def package_path(root, entry):
     return file
 
 
-def provenance(root, entry, online):
-    file = root / 'provenance' / f"{entry['Id']}-{entry['Version']}.json"
-    check(file.is_file() and not file.is_symlink() and not file.parent.is_symlink()
-          and file.stat().st_size <= 8192, 'Api 3 requires provenance')
-    data = json_data(file.read_bytes())
-    publisher, source = data['publisher'], data['source']
-    check(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}', publisher['login'])
-          and type(publisher['id']) is int and publisher['id'] > 0, 'invalid publisher identity')
-    check(REPOSITORY.fullmatch(source['repository']) and COMMIT.fullmatch(source['commit']), 'source must pin a full commit')
-    safe_path(source['path'])
+def provenance(root, entry, online, package_data=None):
+    if package_data is None:
+        package_data = package_path(root, entry).read_bytes()
+    with ZipFile(BytesIO(package_data)) as package:
+        manifest_bytes = package.read('plugin.json')
+    binding = check_provenance(root, entry, package_data, manifest_bytes)
+    publisher, source = binding['publisher'], binding['source']
     if online:
         user = api('users/' + publisher['login'])
         repository = api('repos/' + source['repository'])
         check(user['id'] == publisher['id'] == repository['owner']['id'], 'publisher must match the source repository owner ID')
-        # 核验实际存在的源文件树，不加载源码或作者提供的构建脚本。
+        # 核验固定 commit 下的具体插件清单，不加载源码或作者提供的构建脚本。
         tree = api(f"repos/{source['repository']}/git/trees/{source['commit']}?recursive=1")
-        check(not tree.get('truncated') and any(item['type'] == 'blob' and
-              item['path'].startswith(source['path'] + '/') for item in tree['tree']), 'source commit/path not found')
-    return {**data, 'identity_verified': online, 'identity_scope': 'GitHub account, not legal identity',
-            'source_scope': 'declared source; reproducible build not asserted'}
+        manifest_path = source['path'] + '/plugin.json'
+        check(not tree.get('truncated') and any(item.get('type') == 'blob'
+              and item.get('path') == manifest_path for item in tree['tree']),
+              'source plugin manifest not found')
+        remote_manifest = fetch(
+            f"https://raw.githubusercontent.com/{source['repository']}/{source['commit']}/{quote(manifest_path)}",
+            8192,
+        )
+        check(remote_manifest == manifest_bytes,
+              'source plugin manifest differs from the packaged manifest')
+    return {**binding, 'identity_verified': online,
+            'identity_scope': 'GitHub account, not legal identity',
+            'source_scope': 'source manifest bound; reproducible build not asserted'}
 
 
 REFERENCE_CATALOGS = (*CATALOG_NAMES, 'index-v5.json')
@@ -268,7 +274,7 @@ def audit(root, output, runtime, *, online=False, base=None, node='node', contex
                       'mode': 'api4-container' if api_number == 4 else 'api3-runtime' if api_number == 3 else 'static', 'status': 'passed',
                       'permissions': entry.get('Permissions', []), 'hooks': entry.get('Hooks', [])}
             if api_number == 3:
-                result['provenance'] = provenance(root, entry, online)
+                result['provenance'] = provenance(root, entry, online, data)
                 check(runtime is not None, 'Api 3 requires the pinned host runtime')
                 runtime_pin = json_data((TRUSTED / 'security/runtime.json').read_bytes())
                 check(hashlib.sha256(runtime.read_bytes()).hexdigest() == runtime_pin['sha256'], 'host runtime hash mismatch')
@@ -284,7 +290,7 @@ def audit(root, output, runtime, *, online=False, base=None, node='node', contex
                 result['host_runtime'] = runtime_pin
             if api_number == 4:
                 from native import probe_native
-                result['provenance'] = provenance(root, entry, online)
+                result['provenance'] = provenance(root, entry, online, data)
                 result['runtime'] = probe_native(entry, module, native_runtime)
             report['plugins'].append(result)
             (output / file.name).write_bytes(data)

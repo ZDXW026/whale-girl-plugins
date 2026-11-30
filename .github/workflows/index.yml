@@ -6,7 +6,7 @@ name: index
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'feat/4.3']
     paths:
       - 'plugins/**'
       - 'packages/**'
@@ -20,8 +20,8 @@ permissions:
 
 jobs:
   validate-generated:
-    name: 生成目录并校验（PR，候选仅作数据）
-    if: github.event_name == 'pull_request'
+    name: 生成目录并校验（PR/特性分支，候选仅作数据）
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/feat/4.3'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -82,7 +82,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
       - name: 生成目录
         run: node scripts/build-index.js
       - name: 有漂移就提交
@@ -111,7 +111,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
       - name: 发布尚未同步的 ZIP
         env:
           GH_TOKEN: ${{ github.token }}

@@ -25,6 +25,10 @@ const path = require('node:path');
 const STATE_DIR = process.cwd();
 const STATE_FILE = path.join(STATE_DIR, 'smart-care-state.json');
 const TICK_LOCK = path.join(STATE_DIR, 'smart-care.lock');
+const SHARED_LEDGER_FILE = path.resolve(STATE_DIR, '..', '..', 'care-shared-ledger.json');
+const SHARED_LEDGER_LOCK = path.resolve(STATE_DIR, '..', '..', 'care-shared-ledger.lock');
+const SHARED_COOLDOWN_MS = 10 * 60 * 1000;
+const ACTIVE_CHAT_TTL_MS = 20 * 60 * 1000;
 
 const COMMAND_RE = /^\s*(?:去找|找|跟|和|搭话|关心一下|问候一下)\s*([\u4e00-\u9fa5A-Za-z0-9_\-\.·•]{1,24}?)\s*(?:聊聊天|聊天|搭话|聊聊|说句话|打个招呼|问好|聊一聊|说两句)?\s*[。！!？?~～]*\s*$/;
 const TAIL_ACTION_RE = /(聊聊天|聊天|搭话|聊聊|说句话|打个招呼|问好|聊一聊|说两句)$/;
@@ -82,6 +86,7 @@ function loadState() {
   const state = value && typeof value === 'object' ? value : {};
   state.pending = Array.isArray(state.pending) ? state.pending.slice(0, 20) : [];
   state.targets = state.targets && typeof state.targets === 'object' ? state.targets : {};
+  state.active = state.active && typeof state.active === 'object' && !Array.isArray(state.active) ? state.active : {};
   return state;
 }
 
@@ -93,6 +98,11 @@ function saveState(state) {
   }
   state.targets = targets;
   state.pending = Array.isArray(state.pending) ? state.pending.slice(0, 20) : [];
+  const active = state.active && typeof state.active === 'object' && !Array.isArray(state.active) ? state.active : {};
+  for (const [id, at] of Object.entries(active)) {
+    if (!id || !Number.isFinite(Number(at)) || Date.now() - Number(at) > 24 * 60 * 60 * 1000) delete active[id];
+  }
+  state.active = active;
   // 只有往返会话的活跃目标会留在 targets；仍需要硬上限，避免长期运行把状态文件撑大。
   const MAX_STATE_BYTES = 8 * 1024;
   const ids = Object.keys(targets);
@@ -127,6 +137,113 @@ function acquireTickLock() {
 
 function releaseTickLock() {
   try { fs.rmSync(TICK_LOCK, { force: true }); } catch { /* ignore */ }
+}
+
+function normalizeLedger(value) {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const targets = source.targets && typeof source.targets === 'object' && !Array.isArray(source.targets) ? source.targets : {};
+  const ledger = { targets: {} };
+  for (const [chatId, item] of Object.entries(targets)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const id = safeText(chatId, 120);
+    const at = Number(item.at);
+    const by = safeText(item.by, 48);
+    if (!id || !by || !Number.isFinite(at) || at <= 0) continue;
+    ledger.targets[id] = { at, by };
+  }
+  return ledger;
+}
+
+function readSharedLedger() {
+  try {
+    return normalizeLedger(JSON.parse(fs.readFileSync(SHARED_LEDGER_FILE, 'utf8').replace(/^\uFEFF/, '')));
+  } catch { return normalizeLedger({}); }
+}
+
+function writeSharedLedger(ledger) {
+  fs.mkdirSync(path.dirname(SHARED_LEDGER_FILE), { recursive: true });
+  const temp = SHARED_LEDGER_FILE + '.' + process.pid + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(ledger));
+  try { fs.renameSync(temp, SHARED_LEDGER_FILE); } catch {
+    fs.rmSync(SHARED_LEDGER_FILE, { force: true });
+    fs.renameSync(temp, SHARED_LEDGER_FILE);
+  }
+}
+
+function acquireSharedLock() {
+  try {
+    fs.mkdirSync(path.dirname(SHARED_LEDGER_LOCK), { recursive: true });
+    const fd = fs.openSync(SHARED_LEDGER_LOCK, 'wx');
+    try { fs.writeFileSync(fd, String(process.pid)); } finally { fs.closeSync(fd); }
+    return true;
+  } catch (failure) {
+    if (failure && failure.code === 'EEXIST') {
+      try {
+        if (Date.now() - fs.statSync(SHARED_LEDGER_LOCK).mtimeMs > 60 * 1000) {
+          fs.rmSync(SHARED_LEDGER_LOCK, { force: true });
+          return acquireSharedLock();
+        }
+      } catch { /* 另一进程刚释放 */ }
+    }
+    return false;
+  }
+}
+
+function releaseSharedLock() {
+  try { fs.rmSync(SHARED_LEDGER_LOCK, { force: true }); } catch { /* ignore */ }
+}
+
+function reserveSharedSend(chatId, now = Date.now()) {
+  const id = safeText(chatId, 120);
+  if (!id || !acquireSharedLock()) return null;
+  try {
+    const ledger = readSharedLedger();
+    const previous = ledger.targets[id];
+    if (previous && now - previous.at < SHARED_COOLDOWN_MS) return null;
+    const reservation = { chatId: id, at: now, by: 'smart-care' };
+    ledger.targets[id] = { at: now, by: reservation.by };
+    const ids = Object.keys(ledger.targets);
+    if (ids.length > 128) {
+      ids.sort((a, b) => ledger.targets[a].at - ledger.targets[b].at);
+      while (ids.length > 128) delete ledger.targets[ids.shift()];
+    }
+    writeSharedLedger(ledger);
+    return reservation;
+  } finally {
+    releaseSharedLock();
+  }
+}
+
+function rollbackSharedSend(reservation) {
+  if (!reservation || !acquireSharedLock()) return;
+  try {
+    const ledger = readSharedLedger();
+    const current = ledger.targets[reservation.chatId];
+    if (!current || current.at !== reservation.at || current.by !== reservation.by) return;
+    delete ledger.targets[reservation.chatId];
+    writeSharedLedger(ledger);
+  } finally {
+    releaseSharedLock();
+  }
+}
+
+function recordActiveChat(state, message, now = Date.now()) {
+  if (!message) return;
+  const chatId = safeText(message.chatId, 120);
+  const senderId = safeText(message.senderId, 120);
+  const ids = message.chatType === 'group' ? [chatId] : [chatId, senderId];
+  for (const id of ids) {
+    if (id) state.active[id] = now;
+  }
+}
+
+function activeWxids(state, now = Date.now()) {
+  const active = state.active || {};
+  return Object.entries(active)
+    .filter(([id, at]) => id && Number.isFinite(Number(at)) && now - Number(at) <= ACTIVE_CHAT_TTL_MS)
+    .sort((a, b) => Number(b[1]) - Number(a[1]))
+    .map(([id]) => id)
+    .slice(0, 200);
 }
 
 async function call(host, name, input) {
@@ -335,9 +452,17 @@ async function directCare(host, message, settings, state) {
   if (!name) return null;
   const target = findTarget(name, await contacts(host));
   if (!target) return null;
-  const generated = await generateCare(host, target, settings);
+  const reservation = reserveSharedSend(target.wxid);
+  if (!reservation) return null;
+  let generated = null;
+  try { generated = await generateCare(host, target, settings); }
+  catch (failure) {
+    rollbackSharedSend(reservation);
+    throw failure;
+  }
   let sent = false;
   try { sent = await send(host, target.wxid, generated.text, target.name, 'private'); } catch { sent = false; }
+  if (!sent) rollbackSharedSend(reservation);
   if (sent) markPending(state, target, generated.text, false);
   let receipt = false;
   const owner = safeText(message.senderId, 120);
@@ -358,17 +483,22 @@ async function autoCare(host, settings, state) {
   const decided = await call(host, 'care.decide@1', {
     lastSentTs: Number(state.autoLastTs) || 0,
     sentToday,
-    activeWxids: [],
+    activeWxids: activeWxids(state),
   });
   if (!decided || !decided.due || !decided.target) return;
   const target = decided.target;
   if (!target || !safeText(target.wxid, 120) || BLOCK_IDS.test(String(target.wxid))) return;
+  const reservation = reserveSharedSend(target.wxid);
+  if (!reservation) return;
   const generated = await generateCare(host, { wxid: String(target.wxid), name: safeText(target.name, 80), isGroup: Boolean(target.isGroup) }, settings);
   let sent = false;
   try {
     sent = await send(host, target.wxid, generated.text, target.name, target.isGroup ? 'group' : 'private');
   } catch { sent = false; }
-  if (!sent) return;
+  if (!sent) {
+    rollbackSharedSend(reservation);
+    return;
+  }
   markPending(state, { wxid: String(target.wxid), name: safeText(target.name, 80), isGroup: Boolean(target.isGroup) }, generated.text, Boolean(target.isGroup));
   state.autoLastTs = Date.now();
   state.lastOutboundAt = Date.now();
@@ -390,6 +520,8 @@ async function angryTick(host, settings, state) {
   }
   if (!pick) { saveState(state); return; }
   if (outboundTooSoon(state, settings)) { saveState(state); return; }
+  const reservation = reserveSharedSend(pick.target.chatId || pick.wxid);
+  if (!reservation) { saveState(state); return; }
   const personaValue = await persona(host);
   let text = '';
   try {
@@ -400,8 +532,16 @@ async function angryTick(host, settings, state) {
   }
   try {
     const sent = await send(host, pick.target.chatId || pick.wxid, text, pick.target.name || '', pick.target.isGroup ? 'group' : 'private');
-    if (!sent) { saveState(state); return; }
-  } catch { saveState(state); return; }
+    if (!sent) {
+      rollbackSharedSend(reservation);
+      saveState(state);
+      return;
+    }
+  } catch {
+    rollbackSharedSend(reservation);
+    saveState(state);
+    return;
+  }
   pick.target.sentLevel = pick.level;
   pick.target.lastSeenAt = Date.now();
   state.lastOutboundAt = Date.now();
@@ -460,6 +600,8 @@ function searchOutput(value) {
 async function search(host, input, settings, state, signal) {
   throwIfAborted(signal);
   const message = input && input.message && typeof input.message === 'object' ? input.message : {};
+  recordActiveChat(state, message);
+  saveState(state);
   const text = safeText(message.text, 16000);
   const queries = buildQueries(text, interests(settings));
   if (!queries.length) {
@@ -493,12 +635,14 @@ async function search(host, input, settings, state, signal) {
 async function prompt(input, ctx) {
   input = input && typeof input === 'object' ? input : {};
   const settings = normalizeSettings(ctx.settings);
+  const state = loadState();
+  resolvePending(state, input.message);
+  recordActiveChat(state, input.message);
   if (!settings.enabled || !settings.angryEnabled) {
+    saveState(state);
     if (typeof input.system !== 'string') throw new Error('system_unavailable');
     return { system: input.system };
   }
-  const state = loadState();
-  resolvePending(state, input.message);
   const message = input.message || {};
   const key = message.chatType === 'group' ? message.chatId : message.senderId;
   const target = key ? state.targets[key] : null;
@@ -518,6 +662,7 @@ async function preReply(input, ctx) {
   const message = input && input.message && typeof input.message === 'object' ? input.message : {};
   const state = loadState();
   resolvePending(state, message);
+  recordActiveChat(state, message);
   const direct = await directCare(ctx.host, message, settings, state);
   throwIfAborted(ctx && ctx.signal);
   saveState(state);

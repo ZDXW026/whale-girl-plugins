@@ -1,11 +1,11 @@
 {
   "_source": {
     "repo": "https://github.com/Banan1cee/whale_girl",
-    "commit": "68b6d3cc947894064d62cb9e155989a9016b59c2",
+    "commit": "00c6053f19dd7670c5d2860b0222a735d40db9b5",
     "path": "src/services/pluginProtocolRegistry.json",
-    "sha256": "1575ffb4baf022e21d4ddb8fc3a20e995b80a506fc79ab4eb15d10b6d63bf4a6",
+    "sha256": "8dc311c71f338ec9cd63a87805e82bc670000c66e14709ec715856d9d3a8a819",
     "copiedAt": "2026-11-30",
-    "commitNote": "Pinned to the reviewed host commit; sha256 identifies the copied source registry."
+    "commitNote": "Pinned to final host commit 00c6053; the copied registry includes message.sendCover@1 and matches the runtime pin. harness.state remains pending until the fixed image passes."
   },
   "registry": {
     "format": "whale-plugin/1",
@@ -85,6 +85,7 @@
           "model.complete@1",
           "message.submit@1",
           "message.send@1",
+          "message.sendCover@1",
           "settings.read@1",
           "features.read@1",
           "features.control@1",
@@ -737,6 +738,13 @@
       },
       "message.send@1": {
         "inputSchema": "message.send.input@1",
+        "outputSchema": "message.submit.output@1",
+        "sideEffect": "external-message",
+        "requiresConsent": true,
+        "enabled": true
+      },
+      "message.sendCover@1": {
+        "inputSchema": "message.sendCover.input@1",
         "outputSchema": "message.submit.output@1",
         "sideEffect": "external-message",
         "requiresConsent": true,
@@ -1714,6 +1722,38 @@
         "required": [
           "chatId",
           "text"
+        ],
+        "additionalProperties": false
+      },
+      "message.sendCover.input@1": {
+        "type": "object",
+        "properties": {
+          "chatId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "coverId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "chatType": {
+            "type": "string",
+            "enum": [
+              "private",
+              "group"
+            ]
+          }
+        },
+        "required": [
+          "chatId",
+          "coverId"
         ],
         "additionalProperties": false
       },

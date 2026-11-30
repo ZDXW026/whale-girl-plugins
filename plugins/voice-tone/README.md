@@ -1,35 +1,44 @@
 # 语音语气（voice-tone）· whale-plugin/1
 
-这是 `voice-tone` 从旧 **Api 4** 迁移到 **4 级 `whale-plugin/1`** 的降级版。旧源码保留在 `legacy/`，不进入安装包。
+2.1.0 已从 4 级 Node 降为 3 级受限 Wasm。它只做两件能在鲸鲸 4.3 安全落地的事：
 
-> **重要限制**：旧版通过临时改写宿主 `data/voice-send.json` 的 `Probability` 决定“这条发语音还是文字”，并在发送后还原。新协议没有写宿主语音配置/发送通道的能力，`chat.dispatched@1` 只能观察、不能改回设置。因此：
-> - `voiceChanceOverride` 字段保留但**不生效**；
-> - 不再同步 `voice-send.json` 的 `Instructions`；
-> - `chat.before_send` 只在用户**明确要语音**时给草稿加标签，无法确认宿主最终是否走语音，可能出现“文字回复带标签”或“语音没有标签”的偏差；
-> - 不写临时概率，避免把用户设置永久改坏。
+- `chat.prompt@1`：把 Breeze 官方语音标签规范追加到 system，已有标记时不重复追加。
+- `chat.before_send@1`：用户明确要求语音时，按 5 套内置预设给回复草稿插入一个官方标签。
 
-## 等级与声明
+本版本**没有恢复**旧版的语音概率改道、`voice-send.json` 的 `Instructions` 同步，或 dispatched 后的概率精确恢复。4.3 当前插件接口没有这些能力，插件不会再通过 Node 直接读写宿主文件。
+
+## 清单
 
 | 项 | 值 |
 | --- | --- |
-| 等级 | 4（`plugin.js` / `node-full`） |
-| provides | `chat.prompt@1`（enhance/all）、`chat.before_send@1`（enhance/all）、`chat.dispatched@1`（observe/all） |
-| calls | 无 |
-| dataAccess | `model.prompt`（宿主 v2 已支持；市场 validate.py 待同步，见报告） |
-| settings | `enabled`、`preset`、`voiceChanceOverride`（迁移占位）、`injectTagRules` |
-| 超时 | 20 秒 |
+| 等级 | 3（`plugin.wasm` / `wasm-restricted`） |
+| provides | `chat.prompt@1` enhance/all、`chat.before_send@1` enhance/all |
+| calls | `[]` |
+| dataAccess | `["model.prompt"]` |
+| settings | `enabled`、`preset`、`voiceChanceOverride`（停用占位）、`injectTagRules` |
+| 超时 | 3000 ms |
 
-### dataAccess
+Wasm 入口只导入：
 
-`chat.prompt@1` 需要读取 `system` 才能追加标签规则。清单已声明：
-
-```json
-"dataAccess": ["model.prompt"]
+```text
+whale_plugin.input_size
+whale_plugin.input_byte
+whale_plugin.output_byte
 ```
 
-宿主 v2 运行时按 `model.prompt` 投影 system（市场 validate.py 仍只允许 3 级，待同步）；若宿主未授予该权限，插件拿不到 system 时会抛错，宿主保留原 system（不会清空提示词），标签规则注入降级。
+不导入 Node、网络、文件系统、TTS 或发送能力。
+
+## 4.3 宿主审计结论
+
+- `message.send@1` 的 `delivery:"voice"` 会进入 `runtime.reminders.enqueueNow()`，是**另发一条**宿主合成语音，不是把当前回复改走语音通道。用它冒充旧行为会产生重复回复，因此本插件不声明、不调用。
+- 当前回复是否发语音由桥接的 `voice_reply.choose()` 读取 `data/voice-send.json` 决定；`chat.before_send@1` 只能改文本，不能改这个选择。
+- `features.read@1` 返回的是 `src/infra/features.js` 的受控功能开关；`features.control@1` 只允许临时 disable/release 白名单里的功能键。两者都不覆盖 `data/voice-send.json`、`Probability` 或 `Instructions`。
+- `chat.dispatched@1` 是只读观察扩展点，返回值丢弃。它不能恢复概率，也不能证明微信已送达。
+- `dataAccess:["model.prompt"]` 是 3 级允许的授权。宿主 `projectDataAccess()` 只在声明该授权时向插件发放 `system`；没有授权时 system 被删除，Wasm 返回空对象，宿主 enhance 链保留上一层提示词，不会清空 system。
 
 ## 设置
+
+可直接复制：
 
 ```json
 {
@@ -40,38 +49,80 @@
 }
 ```
 
-- `enabled`：关闭后完全不干预。
-- `preset`：内置预设 `irritable`（默认）/`adorkable`/`normal`/`gentle`/`cold`；留空用 `irritable`。旧版 `weixiwei` 自定义预设没有内置，填了会回退默认。
-- `voiceChanceOverride`：-1~100，仅为旧设置迁移保留，**不参与任何行为**。
-- `injectTagRules`：是否把“只用官方 34 个标签”的规则追加到 system（依赖 `dataAccess:model.prompt`）。
+- `enabled`：boolean，默认 `true`。关闭后不改 system，也不给草稿加标签。
+- `preset`：string，默认空字符串。`irritable` / `adorkable` / `normal` / `gentle` / `cold`；留空或未知值使用 `irritable`。
+- `voiceChanceOverride`：integer，范围 `-1..100`，仅为旧设置迁移保留，**不生效**。它不再掷骰子，也不会抑制明确语音请求的标签增强。
+- `injectTagRules`：boolean，默认 `true`。关闭后不向 system 追加标签规范。
+
+设置 schema 不写 `default`；Wasm 在运行时按缺失值兜底，避免旧设置或首次安装因 `required` 不可用。
 
 ## 行为
 
-- `chat.prompt@1`：`injectTagRules` 为 true 且拿到 system 时，追加标签规范；已有标记不重复追加。
-- `chat.before_send@1`：`enabled` 开启、用户消息命中“明确要语音”（`发/来/说/讲/回复…语音`、`用语音`、`听你的声音` 等，且没有“不要语音/文字回复”否决）且 `voiceChanceOverride !== 0` 时，按预设 tags 插入一个官方标签；否则原样返回。
-- `chat.dispatched@1`：空观察点；不修改任何状态，不假装能还原概率。
+### `chat.prompt@1`
 
-## 和旧版的逐条差异
+当 `enabled !== false` 且 `injectTagRules !== false` 时，在 system 末尾追加：
 
-1. **无法按 voiceChance 决定发语音/文字**：新协议没有发送通道控制；`voiceChanceOverride` 失效。
-2. **无法发送后还原 Probability**：没有写宿主语音配置的能力；旧 `prob-state.json` 临时覆盖机制删除。
-3. **无法同步 Breeze 语气 instructions**：旧版写 `voice-send.json` 的 `Instructions`/profile；新协议无对应 call，删除。
-4. **无法读取 appRoot 的 `data/voice-presets.json`**：新插件只能读自己的 data 目录/设置；本版使用内置 5 套预设，不再自动生成/读取旧预设文件。
-5. **标签只按“明确要语音”添加**：旧版能结合 `Probability` 确认发送通道；新协议不能，故仅保留最保守的显式路径，普通文字回复不加标签。
-6. **`chat.dispatched` 不再是“还原”回调**：只观察，新协议不允许反向改宿主配置。
-7. **`weixiwei` 等自定义预设不再自动可用**：内置只有 5 套；需要自定义只能等后续提供设置/导入能力。
-8. **不再直读宿主 config、不走 `/api/*`、不 require('whale')**：全部删除。
-9. **没有音频文件发送能力**：本插件本来也不发送音频，只控制标签/语音意图；语音由宿主决定。
-10. **dataAccess 已声明**：4 级 `dataAccess:["model.prompt"]` 已随 v2 生效；宿主未授予时 prompt 抛错并保留原 system。
+- 只允许使用 Breeze 官方中文音效标签。
+- 表演型标签放句首，反应型标签贴触发词。
+- 纯文字回复不要带标签。
+- 已出现 `【语音音效标签` 标记时原样返回，保证幂等。
 
-## 旧源码
+### `chat.before_send@1`
 
-`legacy/plugin.js`、`legacy/plugin.json` 是迁移前原样文件，供对照/回滚，不打包。旧 README 也保留在 `legacy/README.md`（如有）。
+只有以下条件同时满足才插入标签：
 
-## 验证记录
+- 插件启用。
+- 用户消息明确要求语音，例如“发语音”“用语音回”“别打字，直接说”。
+- 消息不是“不要语音 / 文字回复 / 他说发语音”等否决或转述。
+- 草稿非空且还没有 `[` / `]` 标签。
+- 当前预设的触发词命中草稿。
 
-- `node scripts/package.js plugins/voice-tone`：生成 `packages/voice-tone-2.0.0.zip`。
-- `node scripts/plugin-cli.js validate/test`：通过（静态，不执行）。
-- 未 GUI 试装、未运行插件、未联网。
+5 套内置预设：
 
+| preset | 名称 | 常用标签 |
+| --- | --- | --- |
+| `irritable` | 暴躁 | `[喊叫]`、`[哼鼻子]`、`[冷笑]`、`[啧嘴]`、`[叹气]` |
+| `adorkable` | 呆萌 | `[吸气]`、`[咯咯笑]`、`[清嗓]`、`[结巴]`、`[呜咽]`、`[停顿]` |
+| `normal` | 普通 | `[轻笑]`、`[叹气]`、`[吸气]` |
+| `gentle` | 温柔 | `[轻笑]`、`[吸气]`、`[叹气]`、`[清嗓]`、`[耳语]` |
+| `cold` | 冷酷 | `[叹气]`、`[啧嘴]`、`[冷笑]`、`[打哈欠]`、`[闷哼]` |
 
+标签只在用户显式要求语音时添加。宿主实际是否走语音通道仍可能受 `voice-send.json`、会话类型、开关和发送策略影响，所以文字回复仍可能带标签或语音回复仍可能没有标签。
+
+## 无法恢复的旧行为
+
+1. **按 `voiceChance` / `Probability` 决定本轮发语音或文字**：没有修改当前回复通道的受控接口。
+2. **同步 `voice-send.json` 的 `Instructions`**：没有写该文件的受控接口，`features.control@1` 也不覆盖它。
+3. **`chat.dispatched` 后精确恢复临时 Probability**：dispatched 只观察；写文件属于旧 4 级 `system.full` 路径，本版本不恢复。
+4. **读取 appRoot 的 `data/voice-presets.json`**：3 级 Wasm 无文件系统权限，使用内置 5 套预设。
+5. **自定义 `weixiwei` 等旧预设**：未知预设回退 `irritable`；若后续协议提供安全的配置导入，再单独设计。
+6. **`message.send(delivery:"voice")` 替代原通道**：会另发一条，不能用来伪造“当前回复改道”。
+
+## 构建
+
+源码在 `src/plugin.ts`，构建脚本使用固定版本的 AssemblyScript 和 wabt，仅构建时通过 `npx` 下载：
+
+```bash
+node plugins/voice-tone/build.js
+```
+
+构建脚本会把 AssemblyScript 自动生成的 `env.abort` 运行时导入替换为内部 `unreachable`，并校验最终导入只剩 `whale_plugin.input_size/input_byte/output_byte`。构建工具不是运行时依赖。
+
+## 测试
+
+行为测试直接使用宿主 4.3 的 `src/services/unifiedWasm.js`：
+
+```bash
+node --test plugins/voice-tone/test/voice-tone-wasm.test.js
+```
+
+覆盖：
+
+- 清单必须为 3 级、`calls:[]`、仅两个 provides。
+- `compileRestricted/executeRestricted` 驱动真实 `plugin.wasm`。
+- prompt 注入、幂等、禁用与关闭规则不变。
+- `model.prompt` 投影下能拿到 system；无授权时宿主 reconcile 保留原 system。
+- before_send 显式语音、5 套预设、非显式/禁用/已有标签不变。
+- 引号、反斜杠、换行转义、中文和 JSON-safe 输出。
+
+历史 Api 4 源码保留在 `legacy/`，只供对照，不进入安装包。

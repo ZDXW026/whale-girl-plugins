@@ -4,21 +4,24 @@
   "id": "care-plus",
   "name": "主动搭话增强（4 级）",
   "author": "kelin",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "minAppVersion": "4.3.0",
-  "description": "保留随机沉默锚点、人物卡/日记话头与候选打分；因新协议读不到官方 care 设置，目标与时段改为插件内配置，且无法自动关闭官方 care。",
+  "description": "保留随机沉默锚点、多目标调度、人物卡/日记话头与候选打分；运行期临时禁用官方主动搭话，停止或撤权后释放自己的 lease，并与 smart-care 共享发送去重账本。",
   "entry": "plugin.js",
   "runtime": "node-full",
   "provides": {
     "tool.run@1": { "mode": "tool", "scope": "manual" },
-    "task.tick@1": { "mode": "schedule", "scope": "all", "intervalSeconds": 300 }
+    "task.tick@1": { "mode": "schedule", "scope": "all", "intervalSeconds": 300 },
+    "app.start@1": { "mode": "observe", "scope": "all" },
+    "app.stop@1": { "mode": "observe", "scope": "all" }
   },
   "calls": [
     "persona.read@1",
     "memory.recent@1",
     "model.complete@1",
     "message.send@1",
-    "care.decide@1"
+    "care.decide@1",
+    "features.control@1"
   ],
   "settingsSchema": {
     "type": "object",

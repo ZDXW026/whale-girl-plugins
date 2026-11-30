@@ -8,7 +8,7 @@ name: security-selftest
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'feat/4.3']
 permissions:
   contents: read
 jobs:
@@ -28,6 +28,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Checkout whale_girl host runtime
+        uses: actions/checkout@v4
+        with:
+          repository: Banan1cee/whale_girl
+          ref: 00c6053f19dd7670c5d2860b0222a735d40db9b5
+          path: host
+          persist-credentials: false
+      - name: Gate Wasm parity and real host runtime
+        env:
+          WHALE_HOST_ROOT: ${{ github.workspace }}/host
+        run: node --test tests/gate-wasm-parity.test.js tests/gate-wasm-host-runtime.integration.test.js
       - name: 检测器对抗回归
         env:
           PYTHONUTF8: '1'

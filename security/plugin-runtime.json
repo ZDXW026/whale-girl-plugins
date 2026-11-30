@@ -3,10 +3,36 @@
   "purpose": "Pinned host runtime used only by the credential-less isolation job. Files are fetched read-only at this commit and verified by SHA-256 before use; the container adapter re-hashes them inside the image before running.",
   "repository": "Banan1cee/whale_girl",
   "branch": "feat/4.3",
-  "commit": "a450d05c7e568442542511644a6aebbc35642990",
-  "commit_note": "Published remote commit. Never pin local, unpushed merge commits here. This commit predates the current 13-provider/state ABI, so harness.state stays pending until a maintainer re-pins and verifies.",
+  "commit": "00c6053f19dd7670c5d2860b0222a735d40db9b5",
+  "commit_note": "Final 4.3 plugin permission and market compatibility commit. Its registry is the 13-provider/state 4.3 ABI with 54 host calls, and this pin includes the runtime, dispatcher, isolated runner and task-authorization bridge required to drive it. harness.state remains pending until the fixed image actually passes.",
   "protocol": "whale-plugin/1",
   "image": "node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54",
+  "contract": {
+    "protocol": "whale-plugin/1",
+    "requiredProviders": [
+      "app.start@1",
+      "app.stop@1",
+      "chat.before_send@1",
+      "chat.dispatched@1",
+      "chat.generate@1",
+      "chat.handle@1",
+      "chat.pre_reply@1",
+      "chat.prompt@1",
+      "chat.received@1",
+      "chat.reply@1",
+      "chat.search@1",
+      "task.tick@1",
+      "tool.run@1"
+    ],
+    "stateProviders": [
+      "chat.pre_reply@1",
+      "chat.prompt@1",
+      "chat.before_send@1",
+      "chat.reply@1"
+    ],
+    "providerSetSha256": "96344586a3ee3898e78751285ade14cbccc6f1f8dcac18ede7565a67ee38a005",
+    "registrySha256": "8dc311c71f338ec9cd63a87805e82bc670000c66e14709ec715856d9d3a8a819"
+  },
   "container": {
     "network": "none",
     "read_only_root": true,
@@ -21,34 +47,41 @@
   "files": {
     "package.json": "82db37629ac03acf993f993b3a3e0d422180e0bad1c1109235c45ec7c848b207",
     "src/services/capabilitySchema.js": "727877de992f7bc688786fea4a0e5c4d3e4b486ef670b249941a93c173797468",
-    "src/services/pluginProtocol.js": "42ba457f703504bcedd3bfe98aa592f0af57528148bd6edd3d1630c009b5cdc8",
-    "src/services/pluginProtocolRegistry.json": "d6db39c6c02f82563a9bd5617bcafab40475afdc93d8e221d4a44449f2c7d29c",
-    "src/services/unifiedPluginRuntime.js": "3f0d70c8a4a3153a0eb5d325bab3ec0d1ffe2b18c49e7d310401bc250bbe2203",
-    "src/services/unifiedPluginWorker.js": "af86decc0d2a605111e79ffa099f2431dbed2364c2fac093fda5b1e08ad487c1",
-    "src/services/unifiedWasm.js": "9b6f8c7ac24f08a870ac627bc4cf5d6dae9be0a2795d95421317de4a09140dc2",
-    "src/services/unifiedWasmWorker.js": "dbae0c0223c00589ed1e8a52bfb386ddb39eb239565a822a4d29762675c7c4d7"
+    "src/services/isolatedRunner.js": "95954561ea49c1821e1259f3afd73dd23a5ceecbc4e92d976a0a31c423d70898",
+    "src/services/pluginProtocol.js": "15f78ebc48a1605786ef4453e2191a3300af6c7f032f147146037133ca10e12d",
+    "src/services/pluginProtocolRegistry.json": "8dc311c71f338ec9cd63a87805e82bc670000c66e14709ec715856d9d3a8a819",
+    "src/services/pluginTaskAuthorization.js": "47256af015d92612778748cb4c639b3349bcf563a34325ef09fdce8997d2b0bf",
+    "src/services/unifiedCapabilityDispatcher.js": "128190fdd6e445d97f4da637e2b7aa6cebb4d13957e477d454f7ded2d894f115",
+    "src/services/unifiedPluginRuntime.js": "352a1980e093b65d024244b0bc8bea6aa12190eda2c0dcf815ca8470045a2ed0",
+    "src/services/unifiedPluginWorker.js": "a731667ef2b04cab7efd58792d2d26b23f8218dd1878d3bb5297688574ee5463",
+    "src/services/unifiedWasm.js": "e260492054462a4ebad784a52c639af2b7b10fdcb315547ff20e9a7336cf044a",
+    "src/services/unifiedWasmWorker.js": "6a6e609d6c18e78434cd026b2fedc31967c567a1a253e786ac7c22986f6f94f3"
   },
   "harness": {
     "state": "pending",
     "adapter": "security/harness/run.cjs",
-    "adapter_sha256": "e2688db23e6435c9904306ac9538492b40942e50ae62eccd89622331d61f2223",
+    "adapter_sha256": "7d9fe5c6a90612547870c0f5e1fa52ccf0dc01576c9575e24c643f13ff2c9171",
     "required_files": [
       "src/services/capabilitySchema.js",
+      "src/services/isolatedRunner.js",
       "src/services/pluginProtocol.js",
       "src/services/pluginProtocolRegistry.json",
+      "src/services/pluginTaskAuthorization.js",
       "src/services/unifiedCapabilityDispatcher.js",
       "src/services/unifiedPluginRuntime.js",
       "src/services/unifiedPluginWorker.js",
       "src/services/unifiedWasm.js",
       "src/services/unifiedWasmWorker.js"
     ],
-    "reason": "PENDING_BINDING: the pinned host commit a450d05 predates the current 13-provider/state ABI and its file list does not include unifiedCapabilityDispatcher.js, so the adapter cannot prove it is driving the current runtime. The adapter is implemented and host-self-tested with synthetic fixtures, but it has not been executed inside this fixed image. A maintainer must re-pin a commit that contains all harness.required_files, run the isolation job successfully, then flip state to verified. Level 1-4 isolation fails closed until then; static/themes never need this pin.",
+    "reason": "PENDING_REAL_IMAGE: the pin covers the final 00c6053 13-provider/state runtime, dispatcher, isolated runner and task-authorization bridge, but the fixed image has not executed the adapter. Docker Desktop is not running and a digest manifest lookup timed out, so a local container pass cannot be claimed. A maintainer must make the fixed-digest image available, run the isolation job successfully, confirm the adapter hash, then flip state to verified. Level 1-4 isolation fails closed until then; static/themes never need this pin.",
     "verified_at": null,
     "verified_by": null
   },
   "verification": {
-    "file_hashes": "sha256 of blob bytes at commit a450d05, read with git show; no runtime code was executed to produce this pin.",
+    "file_hashes": "sha256 of blob bytes at final host commit 00c6053f19dd7670c5d2860b0222a735d40db9b5, read with git cat-file; no runtime code was executed to produce the file hashes.",
     "image_digest": "fixed OCI digest; the gate refuses tag-only images and runs with --pull=never so it never downloads an unpinned image.",
+    "image_status": "Not verified locally on 2026-11-30: Docker daemon unavailable and docker manifest inspect timed out reaching the registry. Pending state is retained; the isolation gate fails closed.",
+    "source_binding": "Final host commit 00c6053f19dd7670c5d2860b0222a735d40db9b5. The pinned registry has 13 providers, 54 calls, five levels and the four state-capable chat providers.",
     "harness_result_binding": "One stdout line is HMAC-signed with a per-run stdin secret known to isolated.py and the adapter; the worker environment is a fixed minimal set. This binds output to one run and detects tampering/mixups, but it is not a complete adversarial isolation claim: candidate and adapter run under the same non-root uid. The host independently rechecks package/runtime hashes and revalidates every provider output schema (outputJson + outputSha256) from the pinned registry.",
     "does_not_prove": "A pass means the declared providers ran inside the constrained container with the pinned runtime. It is not an antivirus result and does not prove the plugin harmless."
   }

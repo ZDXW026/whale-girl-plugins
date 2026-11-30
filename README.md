@@ -1,6 +1,6 @@
 # 鲸鲸插件市场
 
-本仓库维护鲸鲸启动器的插件目录与安装包：人设包走 `index-personas.json`，`whale-plugin/1` 插件走 `index-v5.json`。目录条目、下载地址和 SHA-256 由 CI 从 `plugins/` 与 `packages/` 生成，投稿只提交源码和固定版本的 ZIP。
+本仓库维护鲸鲸启动器的插件目录与安装包：人设包走 `index-personas.json`，`whale-plugin/1` 插件走 `index-v5.json`，旧客户端继续使用 Api 1-4 历史目录。目录条目、下载地址和 SHA-256 由 CI 从 `plugins/` 与 `packages/` 生成，投稿只提交源码和固定版本的 ZIP。
 
 ## 1. 仓库里有什么
 
@@ -8,14 +8,14 @@
 | ------------------------------------------------------------------ | ------------------------------------------------------- |
 | `index-personas.json`                                              | 人设包（`plugin.json` + `persona.json`，纯数据，不执行代码）           |
 | `index-v5.json`                                                    | `whale-plugin/1` 插件目录，包含 0 级主题与 1–4 级可执行插件              |
-| `index.json` / `index-v2.json` / `index-v3.json` / `index-v4.json` | 旧 Api 1–4 的历史格式目录，不再接收新投稿                               |
+| `index.json` / `index-v2.json` / `index-v3.json` / `index-v4.json` | 旧 Api 1–4 的历史格式目录，保留旧客户端安装能力                           |
 | `packages/<id>-<version>.zip`                                      | 安装包，按版本不可覆盖                                             |
 | `plugins/<id>/`                                                    | 作者源码与展示资料（`plugin.json`、入口、README、可选 `market.json` 与图片） |
 | `protocol.json`                                                    | 宿主注册表副本，`_source` 记录来源仓库、提交与 sha256                     |
 | `validate.py`                                                      | 目录与安装包的静态校验器，`index-v5.json` 也在校验范围内                    |
 | `security/`                                                        | 分级检测、隔离运行与溯源工具                                          |
 
-`index-v5.json` 由 `scripts/build-index.js` 从 `plugins/` 和 `packages/` 生成，任何人都不手改目录文件。
+`index-v5.json` 由 `scripts/build-index.js` 从 `plugins/` 和 `packages/` 生成，任何人都不手改目录文件。旧目录和 v5 可以共用同一个插件 ID，但使用不同版本和安装包；详见 [docs/legacy-catalog.md](docs/legacy-catalog.md)。
 
 ## 2. whale-plugin/1：等级与包结构
 
@@ -71,7 +71,7 @@ python validate.py                            # 校验整个仓库的目录与�
 - 展示元数据 `plugins/<id>/market.json` 只接受 `readme`、`images`、`donation`；`readme` 默认 `README.md`（≤64 KiB），`images` 最多 8 张（PNG/JPG/GIF，单张 ≤2 MiB），`donation` 只接受爱发电个人主页链接。
 - 更新时间由生成器从 Git 提交时间推导，作者不能手写。
 - 目录条目的 `manifest`、`package.sha256`、`display` 由 CI 生成；`manifestSha256` 绑定清单原始字节。
-- 旧目录 `index.json`–`index-v4.json` 保留历史条目，不再接收新投稿；新插件与主题投 `index-v5.json`。
+- 旧目录 `index.json`–`index-v4.json` 保留历史条目的原始包；新功能和新版本投 `index-v5.json`。旧包保真不代表 4.3 已适配。
 
 ## 5. 安全检测
 

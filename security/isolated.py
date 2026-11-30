@@ -43,13 +43,36 @@ RUNNABLE = (1, 2, 3, 4)
 MARKER = 'WHALE_ISOLATION_RESULT_V2 '
 MAX_STDOUT = 2 * 1024 * 1024
 MAX_OUTPUT_JSON = 64 * 1024
-CHECK_NAMES = ('schema', 'timeout', 'cancellation', 'revocation')
+CHECK_NAMES = ('schema', 'timeout', 'cancellation', 'revocation', 'state', 'authorization')
+REQUIRED_PROVIDERS = (
+    'app.start@1',
+    'app.stop@1',
+    'chat.before_send@1',
+    'chat.dispatched@1',
+    'chat.generate@1',
+    'chat.handle@1',
+    'chat.pre_reply@1',
+    'chat.prompt@1',
+    'chat.received@1',
+    'chat.reply@1',
+    'chat.search@1',
+    'task.tick@1',
+    'tool.run@1',
+)
+STATE_PROVIDERS = (
+    'chat.pre_reply@1',
+    'chat.prompt@1',
+    'chat.before_send@1',
+    'chat.reply@1',
+)
 # The adapter itself must be covered by the pin. A pin that lacks any of these
 # files cannot be flipped to verified without re-pinning and re-hashing.
 HARNESS_FILES = (
     'src/services/capabilitySchema.js',
+    'src/services/isolatedRunner.js',
     'src/services/pluginProtocol.js',
     'src/services/pluginProtocolRegistry.json',
+    'src/services/pluginTaskAuthorization.js',
     'src/services/unifiedCapabilityDispatcher.js',
     'src/services/unifiedPluginRuntime.js',
     'src/services/unifiedPluginWorker.js',
@@ -146,11 +169,53 @@ def verify_runtime_supports(entries, runtime, pin):
     providers = registry.get('providers')
     if not isinstance(providers, dict):
         raise Blocked('runtime_pin_abi_mismatch', 'pinned runtime registry has no providers')
+    contract = pin.get('contract')
+    if not isinstance(contract, dict):
+        raise Blocked('runtime_pin_abi_mismatch', 'pinned runtime lacks 4.3 provider contract metadata')
+    actual_providers = sorted(providers)
+    required_providers = sorted(REQUIRED_PROVIDERS)
+    pinned_required = sorted(contract.get('requiredProviders') or [])
+    actual_states = sorted(name for name in STATE_PROVIDERS if name in providers)
+    pinned_states = sorted(contract.get('stateProviders') or [])
+    missing = [name for name in required_providers if name not in providers]
+    if missing or pinned_required != required_providers:
+        raise Blocked('runtime_pin_abi_mismatch', 'pinned runtime is missing a required 4.3 provider')
+    provider_set = hashlib.sha256(json.dumps(actual_providers, separators=(',', ':')).encode('ascii')).hexdigest()
+    registry_hash = pin.get('files', {}).get('src/services/pluginProtocolRegistry.json')
+    if contract.get('protocol') != registry.get('format') \
+            or contract.get('providerSetSha256') != provider_set \
+            or contract.get('registrySha256') != registry_hash:
+        raise Blocked('runtime_pin_abi_mismatch', 'runtime pin provider metadata does not match the 4.3 ABI')
+    if actual_states != sorted(STATE_PROVIDERS) or pinned_states != sorted(STATE_PROVIDERS):
+        raise Blocked('runtime_pin_abi_mismatch', 'pinned runtime state metadata does not match the 4.3 ABI')
+    for name in STATE_PROVIDERS:
+        rule = providers[name]
+        if not isinstance(rule, dict) \
+                or not schema_has_property(registry, rule.get('inputSchema'), 'state') \
+                or not schema_has_property(registry, rule.get('outputSchema'), 'state'):
+            raise Blocked('runtime_pin_abi_mismatch', 'state provider lacks its state schema: ' + name)
     for entry in entries:
         for name in entry.get('provides') or []:
             if name not in providers:
                 raise Blocked('runtime_pin_abi_mismatch',
                               'pinned runtime does not implement provider: ' + str(name))
+
+
+def schema_has_property(registry, schema, property_name, depth=0):
+    if depth > 16:
+        return False
+    if isinstance(schema, str):
+        named = (registry.get('schemas') or {}).get(schema)
+        return schema_has_property(registry, named, property_name, depth + 1) if named is not None else False
+    if not isinstance(schema, dict):
+        return False
+    ref = schema.get('$ref')
+    if ref is not None:
+        name = str(ref).replace('#/schemas/', '', 1)
+        named = (registry.get('schemas') or {}).get(name)
+        return schema_has_property(registry, named, property_name, depth + 1) if named is not None else False
+    props = schema.get('properties')
+    return isinstance(props, dict) and property_name in props
 
 
 def docker_available():

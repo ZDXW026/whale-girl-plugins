@@ -17,26 +17,27 @@ pinned runtime 未验证时 **fail closed** 并明确报告。
 
 ## 固定运行时与容器适配器
 
-`security/plugin-runtime.json` 固定宿主 `Banan1cee/whale_girl` 的已发布 commit
-`a450d05c7e568442542511644a6aebbc35642990`（feat/4.3）与各文件 SHA-256，执行前逐个
-校验；容器内 `security/harness/run.cjs` 会再次按同一清单重算哈希。`harness.state` 为
-`pending` 时 level 1-4 一律 fail closed。
+`security/plugin-runtime.json` 固定宿主 `Banan1cee/whale_girl` 的最终适配 commit
+`00c6053f19dd7670c5d2860b0222a735d40db9b5`（feat/4.3）与各文件 SHA-256，
+执行前逐个校验；容器内 `security/harness/run.cjs` 会再次按同一清单重算哈希。
+`harness.state` 为 `pending` 时 level 1-4 一律 fail closed。
 
-当前状态是 **PENDING_BINDING**，不是“已验证”：固定 commit 早于现在的 13 provider/state
-ABI，且 `files` 里没有 `unifiedCapabilityDispatcher.js`，而适配器需要同时驱动 Runtime 与
-Dispatcher。适配器已实现并在主机用自建无副作用 fixture 做过端到端自测（含 Wasm tool），
-但**尚未在该固定镜像内执行过**。要解除阻塞，维护者需要：
+当前状态是 **PENDING_REAL_IMAGE**，不是“已验证”。pin 已覆盖 4.3 的 13 provider/state
+ABI、Dispatcher、isolated runner 与真实任务授权桥接，但本机 Docker daemon 不可用，固定
+digest 清单查询也超时，因此**尚未在该固定镜像内执行过**。该 `pending` 状态仅表示固定
+镜像尚未完成验证，不能解释为无毒证明或现实身份认证结论。解除阻塞需要：
 
-1. 把 commit/files 重新 pin 到包含 `harness.required_files` 全部文件的已发布提交；
-2. 在固定镜像内成功跑一次隔离任务；
+1. 准备并在本地确认固定 digest 镜像可用；
+2. 用最终适配 commit `00c6053` 的运行时在固定镜像内成功跑一次隔离任务；
 3. 确认 `security/harness/run.cjs` 的 SHA-256 与 `harness.adapter_sha256` 一致；
 4. 才把 `harness.state` 改为 `verified` 并记录 `verified_at/by`。
 
 容器适配器边界：
 
 - 用合成 grant 安装候选，调用清单声明的**每个** provider，由固定 Runtime/Dispatcher
-  校验输出；同时验证超时、取消与授权撤销。`host.call` 只返回按 schema 合成的只读/模拟值，
-  不发送消息、不联网、不启动进程。
+  校验输出；同时验证超时、取消、state 持久化/撤权清理，以及固定
+  `pluginTaskAuthorization` 桥接的正向准入与撤权拒绝。`host.call` 只返回按 schema 合成的
+  只读/模拟值，不发送消息、不联网、不启动进程。
 - 结果只有一行 `WHALE_ISOLATION_RESULT_V2 <json>`，用 `isolated.py` 通过 stdin 传入的
   每次随机 secret 做 HMAC；worker 环境是固定最小集合，正常候选代码拿不到 stdin。宿主还会
   拒绝重复 marker、尾随文本、超限输出、错误签名、不同 runtime 哈希，以及 subject
@@ -71,9 +72,9 @@ node security/harness/selftest.cjs          # pin 校验、fixture schema、MAC 
 python security/selftest_workflows.py       # 工作流静态自检
 ```
 
-自测只验证检查器逻辑；不下载镜像、不运行 Docker、不执行投稿代码。主机端适配器自测使用
-当前宿主 checkout 的真实 Runtime/Dispatcher + 无副作用合成插件，产物不属于 CI，也不
-代表固定镜像已验证。
+自测只验证检查器逻辑；不下载镜像、不运行 Docker、不执行投稿代码。
+`security/harness/selftest.cjs` 会校验 fixed pin 的必需 provider/state 合同元数据。
+这些离线断言不代表固定镜像已验证。
 
 ## task-64 修复补充（2026-11-25）
 
@@ -95,4 +96,4 @@ python security/selftest_workflows.py       # 工作流静态自检
 - **包集合**：拒绝重复报告条目、符号链接/目录等非普通文件，并逐个校验报告 SHA-256；push/main 只隔离 `subjects` 中的变更包，不再重跑全部可执行包。
 - **签名清单**：`attest_subjects.py` 以报告 `subjects` 为准（PR=全部，push=变更包），并新增 `--isolation` 要求隔离结果 status=passed 且与包 SHA-256/manifest SHA-256 绑定。`security.yml` 的 attest 任务因此同时消费静态与隔离 artifact；maintenance push 显式跳过而不是失败。
 - **工作流信任基线**：static job 需要 `pull-requests: read` 才能读取 PR 变更文件；attest 不再 checkout 工作区，改用可信副本里的 `attest_subjects.py`；`validate.yml`/`index.yml` 不再把候选 `.git` 复制进临时副本，并拒绝候选数据中的符号链接。
-- **仍未完成（如实记录）**：固定镜像内从未执行过该适配器；pin 仍是 `pending`，且固定 commit 不含 `unifiedCapabilityDispatcher.js`，所以 `load_pin` 在 state=verified 时会先报 `runtime_pin_incomplete`。主机自测只覆盖自建 Node 与最小 Wasm fixture，不覆盖真实市场插件、真实镜像或真实微信。
+- **仍未完成（如实记录）**：pin 已更新到最终适配 commit `00c6053`，依赖闭包和任务授权桥接完整，但固定镜像内仍未执行过该适配器；本机 Docker daemon 不可用且 registry 查询超时，所以 `harness.state` 保持 `pending`。离线自测不覆盖真实市场插件、固定镜像执行或真实微信。

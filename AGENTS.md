@@ -21,9 +21,11 @@
 | --- | --- | --- |
 | `index-personas.json` | 人设包 | `scripts/build-index.js` |
 | `index-v5.json` | whale-plugin/1 插件与 0 级主题 | `scripts/build-index.js` |
-| `index.json` / `index-v2.json` / `index-v3.json` / `index-v4.json` | 旧 Api 1–4 历史格式目录 | 历史条目，不再新增 |
+| `index.json` / `index-v2.json` / `index-v3.json` / `index-v4.json` | 旧 Api 1–4 历史格式目录 | `scripts/build-index.js` |
 
 `index-v5.json` 的条目形状是 `{ manifest, manifestSha256, package: { path, download, sha256, bytes }, display }`，下载地址固定在 `main/packages/<id>-<version>.zip`。
+
+`plugins/<id>/legacy/plugin.json` 是旧 Api 1-4 源码位置，`packages/` 中的已发布 ZIP 是旧目录清单的事实源；顶层 `plugin.json` 是当前 v5 源码。旧目录和 v5 可以共用同一个 ID，但同一个 `id-version.zip` 不能对应两份不同包。
 
 **不要手改任何 `index*.json`。** 合并后由 `.github/workflows/index.yml` 在可信 base 上运行 `scripts/build-index.js` 生成目录；`validate-market` 用 `validate.py` 校验目录与包；`market-security` 按 `security/` 的规则检测。
 
@@ -72,7 +74,7 @@
 - **Api 3**：`index-v3.json`，`Kind: message`，七个消息扩展点（`chat.received`、`chat.pre_reply`、`chat.prompt`、`chat.generate`、`chat.reply`、`chat.before_send`、`chat.dispatched`）。启用时确认持续参与消息处理，停用撤销授权，更新后重新启用；`chat.history` 与 `model.prompt` 分别声明、分别允许读取最近 12 条会话消息与读取/替换本轮系统提示词。每版本需要 `provenance/<id>-<version>.json`，并通过 `security.yml` 的检测。`chat.dispatched` 只是网关提交结果，不能据此声称微信已经送达。
 - **Api 4**：`index-v4.json`，`plugin.js` + `system.full` 完整系统权限，说明见 [docs/api4.md](docs/api4.md)；逐版本溯源规则沿用。
 
-旧目录不再产生新条目，也不再接收同 ID 的新版本。
+旧目录保留历史包供旧客户端使用；同一 ID 的新功能进入 `index-v5.json`。旧包保真不等于 4.3 适配完成，不能只改等级或元数据宣称降权。
 
 ## 8. 给 DSH 和其他编码代理
 

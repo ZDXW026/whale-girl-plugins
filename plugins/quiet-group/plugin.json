@@ -1,14 +1,14 @@
 {
   "format": "whale-plugin/1",
-  "level": 4,
+  "level": 3,
   "id": "quiet-group",
   "name": "群聊安静模式",
   "author": "WilliamsSum",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "minAppVersion": "4.3.0",
-  "description": "在指定微信群拦截普通消息的自动回复，保留明确 @ 机器人和引用回复机器人；4 级 Node 插件，需确认完整系统权限。群名单留空时沿用宿主规则，不联网、不发送消息。",
-  "entry": "plugin.js",
-  "runtime": "node-full",
+  "description": "在指定微信群拦截普通消息的自动回复，保留明确 @ 机器人和引用回复机器人；3 级受限 Wasm 插件，不联网、不发送消息。群名单留空时沿用宿主规则。",
+  "entry": "plugin.wasm",
+  "runtime": "wasm-restricted",
   "provides": {
     "chat.pre_reply@1": {
       "mode": "gate",
@@ -27,6 +27,5 @@
       }
     },
     "additionalProperties": false
-  },
-  "executionTimeoutMs": 10000
+  }
 }
