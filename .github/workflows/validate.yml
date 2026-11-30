@@ -28,6 +28,9 @@ jobs:
           path: candidate
           fetch-depth: 1
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -94,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           # 候选 .git 不作为数据带入临时副本：git 元数据不属于市场数据，
-          # 也不让候选通过 .git/config 影响维护 CI。updatedAt 缺失由校验器接受。
+          # 也不让候选通过 .git/config 影响维护 CI；派生目录时省略不可核实的更新时间。
           rm -rf "$RUNNER_TEMP/market"
           cp -a trusted "$RUNNER_TEMP/market"
           rm -rf "$RUNNER_TEMP/market/.git"
@@ -112,5 +115,6 @@ jobs:
             done
           fi
           cd "$RUNNER_TEMP/market"
+          node scripts/build-index.js
           python validate.py
           python -m unittest test_validate

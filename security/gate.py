@@ -36,7 +36,7 @@ CATALOG = 'index-v5.json'
 PACKAGE_NAME = re.compile(r'([a-z][a-z0-9-]{0,47})-(\d+\.\d+\.\d+(?:\.\d+)?)\.zip', re.ASCII)
 PACKAGE_PATH = re.compile(r'packages/([a-z][a-z0-9-]{0,47})-(\d+\.\d+\.\d+(?:\.\d+)?)\.zip', re.ASCII)
 ALLOWED_DATA = re.compile(r'(plugins/[a-z][a-z0-9-]{0,47}/|packages/|provenance/|discussion-issues\.json$|index-v5\.json$)', re.ASCII)
-MAINTENANCE = re.compile(r'(security/|\.github/|docs/|scripts/|examples/|README\.md$|AGENTS\.md$|validate\.py$|test_validate\.py$|protocol\.json$|index[^/]*\.json$)', re.ASCII)
+MAINTENANCE = re.compile(r'(security/|\.github/|docs/|scripts/|examples/|\.gitattributes$|README\.md$|AGENTS\.md$|validate\.py$|test_validate\.py$|protocol\.json$|index[^/]*\.json$)', re.ASCII)
 MAX_FILES = 500
 LEVELS = {0: 'static', 1: 'wasm', 2: 'wasm', 3: 'wasm', 4: 'javascript'}
 
@@ -124,7 +124,7 @@ def trusted_protocol(base_repo, commit):
           and isinstance(registry.get('limits'), dict)
           and registry.get('format') in (None, 'whale-plugin/1'),
           'protocol_policy_missing', 'trusted base protocol.json lacks levels/limits or has a foreign format')
-    return {'levels': registry['levels'], 'limits': registry['limits'], 'manifest': registry.get('manifest') or {}}
+    return registry
 
 
 def read_changed_files(path):
@@ -355,19 +355,19 @@ def main():
                 protocol_data = trusted_protocol(base_repo, args.base)
                 for target in (root, base):
                     (target / 'protocol.json').write_text(
-                        json.dumps(protocol_data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+                        json.dumps({'registry': protocol_data}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
                 paths = read_changed_files(args.changed_files) or compare_paths(base_repo, args.base, args.ref)
             else:
                 check(args.changed_files is not None, 'maintenance_without_base',
                       'review requires a base commit or an explicit changed-file list')
                 protocol_data = trusted_protocol(base_repo, args.ref)
                 (root / 'protocol.json').write_text(
-                    json.dumps(protocol_data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+                    json.dumps({'registry': protocol_data}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
                 paths = read_changed_files(args.changed_files)
             mode = classify(paths, root)
             report['mode'] = mode
-            if mode == 'submission':
-                generate_index(root)
+            # 快照没有 Git 元数据，所有模式都必须从可信脚本派生目录。
+            generate_index(root)
             data = validator(root)
             check(data['ok'], 'static_validation_failed',
                   '; '.join(str(item.get('message', ''))[:160] for item in data['errors'][:5])

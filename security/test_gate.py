@@ -76,6 +76,11 @@ class GateTests(unittest.TestCase):
     def test_maintenance_change_has_no_plugin_scope(self):
         self.assertEqual(gate.classify([('security/gate.py', 'added')]), 'maintenance')
 
+    def test_checkout_attributes_are_maintenance_and_cannot_mix_with_submission(self):
+        self.assertEqual(gate.classify([('.gitattributes', 'added')]), 'maintenance')
+        with self.assertRaisesRegex(gate.GateError, 'separate pull requests'):
+            gate.classify([('.gitattributes', 'added'), ('packages/a-1.0.0.zip', 'added')])
+
     def _candidate(self, directory, entries=()):
         root = Path(directory)
         for name in ('index.json', 'index-v2.json', 'index-v3.json', 'index-v4.json', 'index-personas.json'):
@@ -562,6 +567,27 @@ class V5DerivationTests(unittest.TestCase):
             self.assertTrue(data['ok'], data['errors'])
             self.assertEqual([entry['id'] for entry in data['entries']], ['sample'])
             self.assertEqual(data['entries'][0]['level'], 4)
+
+    def test_maintenance_derives_catalog_before_validating_snapshot(self):
+        policy_bytes = (gate.TRUSTED / 'protocol.json').read_bytes()
+        with _tmp() as work:
+            changed = work / 'changed.json'
+            changed.write_text(json.dumps([{'filename': 'security/gate.py', 'status': 'modified'}]), encoding='utf-8')
+            def snapshot(repo, ref, target):
+                self.candidate(target)
+                for name in ('index.json', 'index-v2.json', 'index-v3.json', 'index-v4.json', 'index-personas.json'):
+                    (target / name).write_text('[]', encoding='utf-8')
+                (target / 'index-v5.json').write_text('[]', encoding='utf-8')
+            argv = ['gate.py', '--repo', 'o/r', '--ref', 'a' * 40,
+                    '--base', 'b' * 40, '--changed-files', str(changed), '--output', str(work / 'out')]
+            with patch.object(gate, 'snapshot', side_effect=snapshot), \
+                 patch.object(gate, 'fetch', return_value=policy_bytes), \
+                 patch.object(sys, 'argv', argv):
+                self.assertEqual(gate.main(), 0)
+            result = json.loads((work / 'out/security-report.json').read_text(encoding='utf-8'))
+            self.assertEqual(result['mode'], 'maintenance')
+            self.assertEqual(result['status'], 'passed')
+            self.assertEqual(result['entries'], [])
 
     def test_gate_fails_closed_when_derivation_yields_no_entries(self):
         calls = []

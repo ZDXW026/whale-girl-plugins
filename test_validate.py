@@ -522,6 +522,23 @@ class V5Tests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, pattern):
                     validate(self.root)
 
+    @unittest.skipUnless(shutil.which('node'), 'node is required for workflow validation')
+    def test_workflow_derives_catalog_after_removing_git_metadata(self):
+        entry = self.publish(base_manifest(), "exports.providers = {};\n")
+        entry['display']['updatedAt'] = '2026-01-01T00:00:00+00:00'
+        self.write_index([entry])
+        workflow = (HERE / '.github/workflows/validate.yml').read_text(encoding='utf-8')
+        validation_step = workflow.split('cd "$RUNNER_TEMP/market"', 1)[1]
+        commands = [line.strip() for line in validation_step.splitlines() if line.strip() and not line.lstrip().startswith('#')]
+        for command in commands:
+            if command == 'python validate.py':
+                break
+            if command == 'node scripts/build-index.js':
+                result = subprocess.run(['node', str(HERE / 'scripts/build-index.js'), '--root', str(self.root)],
+                                        capture_output=True, text=True, encoding='utf-8', cwd=str(HERE))
+                self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(validate(self.root), 1)
+
     def test_forged_updated_at_is_rejected_without_git_metadata(self):
         manifest = base_manifest()
         payload = "exports.providers = {};\n"
