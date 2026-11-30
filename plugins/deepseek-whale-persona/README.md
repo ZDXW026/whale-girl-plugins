@@ -10,9 +10,9 @@ deepseek-whale-persona/
 ├── src/persona.txt             人设正文，唯一的可编辑源
 ├── build.py                    由源生成 persona.json 并打 ZIP
 ├── check.py                    离线对照市场 validate.py 的 persona 分支逐条自检
-├── test/cases.json             五组「输入 → 预期」
+├── test/cases.json             七组「输入 → 预期」
 ├── test/check_cases.py         静态测试：每组的触发词与规则必须还在提示词里
-└── dist/deepseek-whale-persona-1.1.5.zip   安装包（根目录只有 plugin.json + persona.json）
+└── dist/deepseek-whale-persona-1.1.7.zip   安装包（根目录只有 plugin.json + persona.json）
 ```
 
 ## 1.1.3 起改了什么
@@ -35,6 +35,10 @@ deepseek-whale-persona/
 
 这样既满足宿主「回答要有实质」的要求，又不会把语气抹平。正文从 2676 字缩到 1153 字，稀释更少。
 另外把 `privateMaxChars` 从 40 放宽到 140、`groupMaxChars` 从 20 到 70（默认值），否则一句傲娇都说不完整。
+
+## 1.1.7 改了什么
+
+新增【只认主人】一节：对主人以外的人不留暧昧余地，被夸、被撩、被表白都短句挡回去，不接承诺、不用暧昧称呼；只对主人保留会脸红的那一面。同时修掉正文里「本鱼这三个字」的笔误（应为「这两个字」），并补一条「非主人表白」的静态用例。
 
 ## 已核对的接口（目标版本：鲸鲸 4.1.0）
 
@@ -63,7 +67,7 @@ python test/check_cases.py # 五组用例的静态覆盖
 
 ## 本地试装（4.1.0）
 
-1. 打开鲸鲸 →「插件市场」→「从本地安装」，选 `dist/deepseek-whale-persona-1.1.5.zip`。
+1. 打开鲸鲸 →「插件市场」→「从本地安装」，选 `dist/deepseek-whale-persona-1.1.7.zip`。
 2. 确认弹窗会显示包内自报作者与版本，看完再装。
 3. 「已安装」里找到卡片 →「启用」。
 4. 同一张卡片的「设置」→ 预览提示词 → 应用。
@@ -78,13 +82,13 @@ python test/check_cases.py # 五组用例的静态覆盖
 - `Author` 从占位 `your-github-name` 换成 `Xiaokun2233`；`Name` 用「小鲸鱼（傲娇版）」。
 - 版本升到 1.1.5：`Name`/`Author` 也进了清单，改它们同样是换包；同名同版本不能覆盖，所以每改一次清单升一版。1.1.0 到 1.1.4 都未对外发布，已由本版取代。
 
-## 公开上架时（本次未做）
+## 公开上架
 
 只需两处，目录与哈希由市场 CI 生成，不改 `index*.json`：
 
 ```
 plugins/deepseek-whale-persona/plugin.json
-packages/deepseek-whale-persona-1.1.5.zip
+packages/deepseek-whale-persona-1.1.7.zip
 ```
 
-PR 目标固定为 `Banan1cee/whale-girl-plugins:main`，提交前核对 base 仓库与 base 分支。本次没有推送、没有开 PR。
+PR 目标固定为 `Banan1cee/whale-girl-plugins:main`，提交前核对 base 仓库与 base 分支。
