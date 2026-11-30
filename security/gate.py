@@ -36,7 +36,7 @@ CATALOG = 'index-v5.json'
 PACKAGE_NAME = re.compile(r'([a-z][a-z0-9-]{0,47})-(\d+\.\d+\.\d+(?:\.\d+)?)\.zip', re.ASCII)
 PACKAGE_PATH = re.compile(r'packages/([a-z][a-z0-9-]{0,47})-(\d+\.\d+\.\d+(?:\.\d+)?)\.zip', re.ASCII)
 ALLOWED_DATA = re.compile(r'(plugins/[a-z][a-z0-9-]{0,47}/|packages/|provenance/|discussion-issues\.json$|index-v5\.json$)', re.ASCII)
-MAINTENANCE = re.compile(r'(security/|\.github/|docs/|scripts/|examples/|\.gitattributes$|README\.md$|AGENTS\.md$|validate\.py$|test_validate\.py$|protocol\.json$|index[^/]*\.json$)', re.ASCII)
+MAINTENANCE = re.compile(r'(security/|\.github/|docs/|scripts/|tests/|examples/|\.gitignore$|\.gitattributes$|README\.md$|AGENTS\.md$|validate\.py$|test_validate\.py$|protocol\.json$|index[^/]*\.json$)', re.ASCII)
 MAX_FILES = 500
 LEVELS = {0: 'static', 1: 'wasm', 2: 'wasm', 3: 'wasm', 4: 'javascript'}
 

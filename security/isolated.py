@@ -242,7 +242,7 @@ def container_command(name, pin, package_dir, runtime, harness, timeout_ms):
             '--mount', 'type=bind,src=%s,dst=/candidate,readonly' % package_dir.resolve(),
             '--mount', 'type=bind,src=%s,dst=/runtime,readonly' % runtime.resolve(),
             '--mount', 'type=bind,src=%s,dst=/harness,readonly' % harness.resolve(),
-            '--mount', 'type=bind,src=%s,dst=/harness/plugin-runtime.json,readonly' % pin_file,
+            '--mount', 'type=bind,src=%s,dst=/runtime-pin.json,readonly' % pin_file,
             '--env', 'HARNESS_TIMEOUT_MS=%d' % int(timeout_ms),
             pin['image'], 'node', '/harness/run.cjs']
 

@@ -97,3 +97,9 @@ python security/selftest_workflows.py       # 工作流静态自检
 - **签名清单**：`attest_subjects.py` 以报告 `subjects` 为准（PR=全部，push=变更包），并新增 `--isolation` 要求隔离结果 status=passed 且与包 SHA-256/manifest SHA-256 绑定。`security.yml` 的 attest 任务因此同时消费静态与隔离 artifact；maintenance push 显式跳过而不是失败。
 - **工作流信任基线**：static job 需要 `pull-requests: read` 才能读取 PR 变更文件；attest 不再 checkout 工作区，改用可信副本里的 `attest_subjects.py`；`validate.yml`/`index.yml` 不再把候选 `.git` 复制进临时副本，并拒绝候选数据中的符号链接。
 - **仍未完成（如实记录）**：pin 已更新到最终适配 commit `00c6053`，依赖闭包和任务授权桥接完整，但固定镜像内仍未执行过该适配器；本机 Docker daemon 不可用且 registry 查询超时，所以 `harness.state` 保持 `pending`。离线自测不覆盖真实市场插件、固定镜像执行或真实微信。
+
+## 固定镜像验证（2026-11-30）
+
+固定 OCI 镜像已在本机 Docker Desktop 的 linux/amd64 容器中完成 16 个市场可执行包的全部声明 provider 验证，含 schema、超时、取消、撤销、状态和授权检查。验证记录与包哈希见 `verification/2026-11-30-fixed-image.json`；pin 已据此从 pending 改为 verified，早期 pending 说明属于历史记录。
+
+实测修复两处适配器问题：pin 文件改挂到 `/runtime-pin.json`，避免在只读 `/harness` 下创建挂载点；浮点设置样本按 schema 的 minimum/maximum 生成，避免 minimum 大于 1 时产生无效合成授权。CI 隔离任务先按可信 pin 拉取固定摘要镜像，再保持 `docker run --pull=never`、无网络、只读和非 root 约束。真实微信及外部服务行为不在此合成验证范围内。

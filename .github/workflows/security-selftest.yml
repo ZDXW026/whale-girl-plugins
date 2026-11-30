@@ -35,7 +35,9 @@ jobs:
           ref: 00c6053f19dd7670c5d2860b0222a735d40db9b5
           path: host
           persist-credentials: false
+      # 可信检查器先于插件迁移进入 main；有新版 Wasm 投稿时必须跑真实宿主回归。
       - name: Gate Wasm parity and real host runtime
+        if: hashFiles('plugins/group-invite-reply/plugin.wasm') != ''
         env:
           WHALE_HOST_ROOT: ${{ github.workspace }}/host
         run: node --test tests/gate-wasm-parity.test.js tests/gate-wasm-host-runtime.integration.test.js

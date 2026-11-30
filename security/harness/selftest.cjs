@@ -113,6 +113,9 @@ try {
   assert.equal(typeof decision.reason, 'string');
   assert.equal(harness.synthSchema(registry, 'json', 0) === null, false);
 
+  assert.equal(harness.synthSchema(registry, { type: 'number', minimum: 5, maximum: 720 }), 5);
+  assert.equal(harness.synthSchema(registry, { type: 'number', minimum: -10, maximum: -5 }), -5);
+
   const body = {
     status: 'passed', code: '', subject: { id: 'sample', version: '1.0.0', level: 4,
       manifestSha256: 'c'.repeat(64), entrySha256: 'd'.repeat(64) },

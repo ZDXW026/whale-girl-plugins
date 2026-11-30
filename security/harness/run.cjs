@@ -5,7 +5,7 @@
  *
  * Runs only inside the credential-less, no-network, read-only-root container
  * started by security/isolated.py. It:
- *   1. verifies the mounted pinned host runtime against /harness/plugin-runtime.json;
+ *   1. verifies the mounted pinned host runtime against /runtime-pin.json;
  *   2. installs the candidate with a synthetic grant into a temp data directory;
  *   3. drives the real pinned UnifiedPluginRuntime + UnifiedCapabilityDispatcher;
  *   4. invokes every provider the manifest declares and lets the host validate output;
@@ -351,7 +351,8 @@ function synthSchema(registry, schema, depth) {
   }
   if (type === 'number') {
     const minimum = typeof schema.minimum === 'number' ? schema.minimum : 0;
-    return Math.min(Math.max(minimum, 0), 1);
+    const maximum = typeof schema.maximum === 'number' ? schema.maximum : Math.max(minimum, 0);
+    return Math.min(Math.max(minimum, 0), maximum);
   }
   if (type === 'boolean') return false;
   if (type === 'null') return null;
@@ -511,7 +512,7 @@ async function main() {
 
     const candidateDir = process.env.HARNESS_CANDIDATE_DIR || '/candidate';
     const runtimeDir = process.env.HARNESS_RUNTIME_DIR || '/runtime';
-    const pinPath = process.env.HARNESS_PIN || '/harness/plugin-runtime.json';
+    const pinPath = process.env.HARNESS_PIN || '/runtime-pin.json';
 
     const pin = readJson(pinPath, 64 * 1024);
     const runtimeDigest = verifyPinnedRuntime(pin, runtimeDir);

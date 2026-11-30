@@ -60,7 +60,7 @@ jobs:
           test -f "$RUNNER_TEMP/gate/trusted/security/isolated.py"
           test -f "$RUNNER_TEMP/gate/trusted/security/gate.py"
       - name: 准备候选变更文件清单（fork 也可用，候选文本只作为数据）
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request_target'
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_REPO: ${{ github.repository }}
@@ -118,6 +118,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: 准备可信 pin 指定的固定镜像（仅可执行投稿）
+        env:
+          GATE_ROOT: ${{ runner.temp }}/gate
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, subprocess, sys
+          root = pathlib.Path(os.environ['GATE_ROOT'])
+          report = json.loads((root / 'static/security-report.json').read_text())
+          if report.get('mode') == 'submission' and any(row.get('level') in (1, 2, 3, 4) for row in report.get('entries', [])):
+              sys.path.insert(0, str(root / 'trusted/security'))
+              from isolated import load_pin
+              pin = load_pin()
+              subprocess.run(['docker', 'pull', '--platform', 'linux/amd64', pin['image']], check=True, timeout=300)
+          PY
       - name: 分级隔离执行（固定镜像；隔离不可用则 fail closed）
         env:
           PYTHONUTF8: '1'

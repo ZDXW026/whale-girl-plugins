@@ -81,6 +81,12 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(gate.GateError, 'separate pull requests'):
             gate.classify([('.gitattributes', 'added'), ('packages/a-1.0.0.zip', 'added')])
 
+    def test_test_suites_and_ignore_policy_are_maintenance_only(self):
+        self.assertEqual(gate.classify([('tests/gate-wasm-parity.test.js', 'added'),
+                                        ('.gitignore', 'modified')]), 'maintenance')
+        with self.assertRaisesRegex(gate.GateError, 'separate pull requests'):
+            gate.classify([('tests/a.test.js', 'added'), ('packages/a-1.0.0.zip', 'added')])
+
     def _candidate(self, directory, entries=()):
         root = Path(directory)
         for name in ('index.json', 'index-v2.json', 'index-v3.json', 'index-v4.json', 'index-personas.json'):
@@ -515,7 +521,7 @@ class IsolationTests(unittest.TestCase):
         joined = ' '.join(command)
         self.assertIn('--pull=never', joined)
         self.assertIn('--interactive', joined)
-        self.assertIn('dst=/harness/plugin-runtime.json,readonly', joined)
+        self.assertIn('dst=/runtime-pin.json,readonly', joined)
         self.assertIn(pin['image'], joined)
         self.assertNotIn('GH_TOKEN', joined)
         self.assertNotIn('GITHUB_TOKEN', joined)

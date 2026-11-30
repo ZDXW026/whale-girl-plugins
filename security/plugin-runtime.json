@@ -4,7 +4,7 @@
   "repository": "Banan1cee/whale_girl",
   "branch": "feat/4.3",
   "commit": "00c6053f19dd7670c5d2860b0222a735d40db9b5",
-  "commit_note": "Final 4.3 plugin permission and market compatibility commit. Its registry is the 13-provider/state 4.3 ABI with 54 host calls, and this pin includes the runtime, dispatcher, isolated runner and task-authorization bridge required to drive it. harness.state remains pending until the fixed image actually passes.",
+  "commit_note": "Pinned final 4.3 runtime and authorization bridge; fixed-image adapter verified on 2026-11-30.",
   "protocol": "whale-plugin/1",
   "image": "node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54",
   "contract": {
@@ -37,7 +37,9 @@
     "network": "none",
     "read_only_root": true,
     "user": "65534:65534",
-    "cap_drop": ["ALL"],
+    "cap_drop": [
+      "ALL"
+    ],
     "no_new_privileges": true,
     "pids_limit": 64,
     "memory": "256m",
@@ -58,9 +60,9 @@
     "src/services/unifiedWasmWorker.js": "6a6e609d6c18e78434cd026b2fedc31967c567a1a253e786ac7c22986f6f94f3"
   },
   "harness": {
-    "state": "pending",
+    "state": "verified",
     "adapter": "security/harness/run.cjs",
-    "adapter_sha256": "7d9fe5c6a90612547870c0f5e1fa52ccf0dc01576c9575e24c643f13ff2c9171",
+    "adapter_sha256": "336535c4d97c36c9b98bbc5ccf245b8f107b63aa023a54a84e5548797045c0f0",
     "required_files": [
       "src/services/capabilitySchema.js",
       "src/services/isolatedRunner.js",
@@ -73,16 +75,17 @@
       "src/services/unifiedWasm.js",
       "src/services/unifiedWasmWorker.js"
     ],
-    "reason": "PENDING_REAL_IMAGE: the pin covers the final 00c6053 13-provider/state runtime, dispatcher, isolated runner and task-authorization bridge, but the fixed image has not executed the adapter. Docker Desktop is not running and a digest manifest lookup timed out, so a local container pass cannot be claimed. A maintainer must make the fixed-digest image available, run the isolation job successfully, confirm the adapter hash, then flip state to verified. Level 1-4 isolation fails closed until then; static/themes never need this pin.",
-    "verified_at": null,
-    "verified_by": null
+    "reason": "Fixed-image bootstrap completed for all 16 executable market packages. Provider schemas, timeout, cancellation, revocation, state and authorization checks passed; see security/verification/2026-11-30-fixed-image.json.",
+    "verified_at": "2026-11-30T07:13:34.289026+00:00",
+    "verified_by": "Local Docker Desktop linux/amd64; repository maintenance verification"
   },
   "verification": {
     "file_hashes": "sha256 of blob bytes at final host commit 00c6053f19dd7670c5d2860b0222a735d40db9b5, read with git cat-file; no runtime code was executed to produce the file hashes.",
     "image_digest": "fixed OCI digest; the gate refuses tag-only images and runs with --pull=never so it never downloads an unpinned image.",
-    "image_status": "Not verified locally on 2026-11-30: Docker daemon unavailable and docker manifest inspect timed out reaching the registry. Pending state is retained; the isolation gate fails closed.",
+    "image_status": "Verified locally on 2026-11-30 against all 16 executable market entries; CI repeats execution on each submission.",
     "source_binding": "Final host commit 00c6053f19dd7670c5d2860b0222a735d40db9b5. The pinned registry has 13 providers, 54 calls, five levels and the four state-capable chat providers.",
     "harness_result_binding": "One stdout line is HMAC-signed with a per-run stdin secret known to isolated.py and the adapter; the worker environment is a fixed minimal set. This binds output to one run and detects tampering/mixups, but it is not a complete adversarial isolation claim: candidate and adapter run under the same non-root uid. The host independently rechecks package/runtime hashes and revalidates every provider output schema (outputJson + outputSha256) from the pinned registry.",
-    "does_not_prove": "A pass means the declared providers ran inside the constrained container with the pinned runtime. It is not an antivirus result and does not prove the plugin harmless."
+    "does_not_prove": "A pass means the declared providers ran inside the constrained container with the pinned runtime. It is not an antivirus result and does not prove the plugin harmless.",
+    "bootstrap_record": "security/verification/2026-11-30-fixed-image.json"
   }
 }
