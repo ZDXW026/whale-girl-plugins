@@ -11,7 +11,7 @@ const walk = directory => fs.readdirSync(path.join(root, directory), { withFileT
   .flatMap(item => item.isDirectory() ? walk(`${directory}/${item.name}`)
     : item.name.endsWith('.md') ? [`${directory}/${item.name}`] : []);
 const docs = ['README.md', 'AGENTS.md', '.github/pull_request_template.md',
-  ...walk('docs'), ...walk('examples'), ...walk('security')];
+  ...walk('docs'), ...walk('examples'), ...walk('security'), ...walk('plugins')];
 const registry = JSON.parse(read('protocol.json')).registry;
 
 test('创作、适配、投稿与 Node 指南各有入口', () => {
@@ -22,7 +22,7 @@ test('创作、适配、投稿与 Node 指南各有入口', () => {
   }
 });
 
-test('现行通用文档不再教授历史 API 投稿', () => {
+test('全部现行及归档入口不再教授历史 API 投稿', () => {
   for (const name of docs.filter(name => name !== 'README.md')) {
     const text = read(name);
     assert.doesNotMatch(text, /\bApi\s+[1-4]\b/i, name);
