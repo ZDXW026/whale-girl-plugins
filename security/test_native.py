@@ -8,8 +8,11 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-import audit
-import native
+try:
+    from . import audit, native
+except ImportError:
+    import audit
+    import native
 from validate import check_entry
 
 
@@ -30,6 +33,16 @@ class NativeTests(unittest.TestCase):
             package.writestr('plugin.js', 'exports.run = async () => ({ok:true});')
         file = self.root / 'packages/native-test-1.0.0.zip'
         file.write_bytes(data.getvalue())
+        proof = self.root / 'provenance/native-test-1.0.0.json'
+        proof.parent.mkdir(exist_ok=True)
+        proof.write_text(json.dumps({
+            'publisher': {'login': 'TestPublisher', 'id': 1},
+            'source': {
+                'repository': 'TestPublisher/whale-girl-plugins',
+                'commit': 'a' * 40,
+                'path': 'plugins/native-test',
+            },
+        }))
         return {**manifest, 'Download': audit.PREFIX + file.name,
                 'Sha256': hashlib.sha256(data.getvalue()).hexdigest()}
 

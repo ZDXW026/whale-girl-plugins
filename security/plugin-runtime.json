@@ -1,0 +1,91 @@
+{
+  "format": "whale-plugin-runtime-pin/1",
+  "purpose": "Pinned host runtime used only by the credential-less isolation job. Files are fetched read-only at this commit and verified by SHA-256 before use; the container adapter re-hashes them inside the image before running.",
+  "repository": "Banan1cee/whale_girl",
+  "branch": "feat/4.3",
+  "commit": "00c6053f19dd7670c5d2860b0222a735d40db9b5",
+  "commit_note": "Pinned final 4.3 runtime and authorization bridge; fixed-image adapter verified on 2026-11-30.",
+  "protocol": "whale-plugin/1",
+  "image": "node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54",
+  "contract": {
+    "protocol": "whale-plugin/1",
+    "requiredProviders": [
+      "app.start@1",
+      "app.stop@1",
+      "chat.before_send@1",
+      "chat.dispatched@1",
+      "chat.generate@1",
+      "chat.handle@1",
+      "chat.pre_reply@1",
+      "chat.prompt@1",
+      "chat.received@1",
+      "chat.reply@1",
+      "chat.search@1",
+      "task.tick@1",
+      "tool.run@1"
+    ],
+    "stateProviders": [
+      "chat.pre_reply@1",
+      "chat.prompt@1",
+      "chat.before_send@1",
+      "chat.reply@1"
+    ],
+    "providerSetSha256": "96344586a3ee3898e78751285ade14cbccc6f1f8dcac18ede7565a67ee38a005",
+    "registrySha256": "8dc311c71f338ec9cd63a87805e82bc670000c66e14709ec715856d9d3a8a819"
+  },
+  "container": {
+    "network": "none",
+    "read_only_root": true,
+    "user": "65534:65534",
+    "cap_drop": [
+      "ALL"
+    ],
+    "no_new_privileges": true,
+    "pids_limit": 64,
+    "memory": "256m",
+    "cpus": "0.5",
+    "tmpfs": "/tmp:rw,noexec,nosuid,size=16m"
+  },
+  "files": {
+    "package.json": "82db37629ac03acf993f993b3a3e0d422180e0bad1c1109235c45ec7c848b207",
+    "src/services/capabilitySchema.js": "727877de992f7bc688786fea4a0e5c4d3e4b486ef670b249941a93c173797468",
+    "src/services/isolatedRunner.js": "95954561ea49c1821e1259f3afd73dd23a5ceecbc4e92d976a0a31c423d70898",
+    "src/services/pluginProtocol.js": "15f78ebc48a1605786ef4453e2191a3300af6c7f032f147146037133ca10e12d",
+    "src/services/pluginProtocolRegistry.json": "8dc311c71f338ec9cd63a87805e82bc670000c66e14709ec715856d9d3a8a819",
+    "src/services/pluginTaskAuthorization.js": "47256af015d92612778748cb4c639b3349bcf563a34325ef09fdce8997d2b0bf",
+    "src/services/unifiedCapabilityDispatcher.js": "128190fdd6e445d97f4da637e2b7aa6cebb4d13957e477d454f7ded2d894f115",
+    "src/services/unifiedPluginRuntime.js": "352a1980e093b65d024244b0bc8bea6aa12190eda2c0dcf815ca8470045a2ed0",
+    "src/services/unifiedPluginWorker.js": "a731667ef2b04cab7efd58792d2d26b23f8218dd1878d3bb5297688574ee5463",
+    "src/services/unifiedWasm.js": "e260492054462a4ebad784a52c639af2b7b10fdcb315547ff20e9a7336cf044a",
+    "src/services/unifiedWasmWorker.js": "6a6e609d6c18e78434cd026b2fedc31967c567a1a253e786ac7c22986f6f94f3"
+  },
+  "harness": {
+    "state": "verified",
+    "adapter": "security/harness/run.cjs",
+    "adapter_sha256": "336535c4d97c36c9b98bbc5ccf245b8f107b63aa023a54a84e5548797045c0f0",
+    "required_files": [
+      "src/services/capabilitySchema.js",
+      "src/services/isolatedRunner.js",
+      "src/services/pluginProtocol.js",
+      "src/services/pluginProtocolRegistry.json",
+      "src/services/pluginTaskAuthorization.js",
+      "src/services/unifiedCapabilityDispatcher.js",
+      "src/services/unifiedPluginRuntime.js",
+      "src/services/unifiedPluginWorker.js",
+      "src/services/unifiedWasm.js",
+      "src/services/unifiedWasmWorker.js"
+    ],
+    "reason": "Fixed-image bootstrap completed for all 16 executable market packages. Provider schemas, timeout, cancellation, revocation, state and authorization checks passed; see security/verification/2026-11-30-fixed-image.json.",
+    "verified_at": "2026-11-30T07:13:34.289026+00:00",
+    "verified_by": "Local Docker Desktop linux/amd64; repository maintenance verification"
+  },
+  "verification": {
+    "file_hashes": "sha256 of blob bytes at final host commit 00c6053f19dd7670c5d2860b0222a735d40db9b5, read with git cat-file; no runtime code was executed to produce the file hashes.",
+    "image_digest": "fixed OCI digest; the gate refuses tag-only images and runs with --pull=never so it never downloads an unpinned image.",
+    "image_status": "Verified locally on 2026-11-30 against all 16 executable market entries; CI repeats execution on each submission.",
+    "source_binding": "Final host commit 00c6053f19dd7670c5d2860b0222a735d40db9b5. The pinned registry has 13 providers, 54 calls, five levels and the four state-capable chat providers.",
+    "harness_result_binding": "One stdout line is HMAC-signed with a per-run stdin secret known to isolated.py and the adapter; the worker environment is a fixed minimal set. This binds output to one run and detects tampering/mixups, but it is not a complete adversarial isolation claim: candidate and adapter run under the same non-root uid. The host independently rechecks package/runtime hashes and revalidates every provider output schema (outputJson + outputSha256) from the pinned registry.",
+    "does_not_prove": "A pass means the declared providers ran inside the constrained container with the pinned runtime. It is not an antivirus result and does not prove the plugin harmless.",
+    "bootstrap_record": "security/verification/2026-11-30-fixed-image.json"
+  }
+}
