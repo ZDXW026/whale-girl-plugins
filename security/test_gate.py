@@ -649,6 +649,23 @@ class SnapshotTests(unittest.TestCase):
 
 
 class WorkflowShapeTests(unittest.TestCase):
+    def test_manual_recheck_keeps_checker_and_signature_on_trusted_main(self):
+        body = (Path(gate.TRUSTED) / '.github/workflows/security.yml').read_text(encoding='utf-8')
+        static = body.split('\n  isolate:', 1)[0]
+        self.assertIn('ref: ${{ github.event.pull_request.base.sha || github.sha }}', static)
+        self.assertNotIn('ref: ${{ inputs.', static)
+        self.assertIn('AUDIT_SHA: ${{ inputs.audit_commit ||', static)
+        self.assertIn('AUDIT_BASE: ${{ inputs.audit_base ||', static)
+        attest = body.split('\n  attest:', 1)[1]
+        self.assertIn("if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'", attest)
+
+    def test_attestation_downloads_isolation_to_the_consumed_directory(self):
+        body = (Path(gate.TRUSTED) / '.github/workflows/security.yml').read_text(encoding='utf-8')
+        attest = body.split('\n  attest:', 1)[1]
+        download = attest.split('name: security-isolation-${{ github.run_id }}', 1)[1].split('      - ', 1)[0]
+        self.assertIn('path: ${{ runner.temp }}/gate/isolated', download)
+        self.assertIn('--isolation "$RUNNER_TEMP/gate/isolated/isolation-report.json"', attest)
+
     def test_trusted_copies_land_under_expected_path_and_are_asserted(self):
         body = (Path(gate.TRUSTED) / '.github/workflows/security.yml').read_text(encoding='utf-8')
         self.assertIn('mkdir -p "$RUNNER_TEMP/gate/trusted"', body)

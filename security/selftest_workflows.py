@@ -52,6 +52,9 @@ def main():
     if 'node --check security/harness/run.cjs' not in security:
         fail('the trusted static job must syntax-check the isolation adapter')
     attest = security.split('attest:', 1)[-1]
+    isolation_download = attest.split('name: security-isolation-${{ github.run_id }}', 1)[-1].split('      - ', 1)[0]
+    if 'path: ${{ runner.temp }}/gate/isolated' not in isolation_download:
+        fail('attestation must download the isolation report into the directory it consumes')
     if '--isolation' not in attest:
         fail('attestation must consume the isolation report, not just the static report')
     if 'trusted/security/attest_subjects.py' not in attest:
