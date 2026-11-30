@@ -279,6 +279,33 @@ class AuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'cannot be deleted'):
             audit.ensure_immutable(self.root, base)
 
+    def test_generate_catalogs_skips_v5_sources_and_keeps_legacy_catalogs(self):
+        legacy_manifest = {'Id': 'legacy-plugin', 'Version': '1.2.3', 'Api': 3,
+                           'Kind': 'message', 'Name': 'Legacy'}
+        v5_manifest = {'format': 'whale-plugin/1', 'id': 'v5-plugin',
+                       'version': '2.0.0', 'level': 3}
+        for plugin_id, manifest in (('legacy-plugin', legacy_manifest), ('v5-plugin', v5_manifest)):
+            source = self.root / 'plugins' / plugin_id
+            source.mkdir(parents=True)
+            (source / 'plugin.json').write_text(json.dumps(manifest), encoding='utf-8')
+
+        package = self.root / 'packages/legacy-plugin-1.2.3.zip'
+        package.write_bytes(b'legacy package')
+        audit.generate_catalogs(self.root)
+
+        legacy_catalog = json.loads((self.root / 'index-v3.json').read_text(encoding='utf-8'))
+        self.assertEqual([entry['Id'] for entry in legacy_catalog], ['legacy-plugin'])
+        self.assertEqual(legacy_catalog[0]['Sha256'], hashlib.sha256(package.read_bytes()).hexdigest())
+        for name in audit.CATALOG_NAMES:
+            entries = json.loads((self.root / name).read_text(encoding='utf-8'))
+            self.assertNotIn('v5-plugin', [entry.get('Id') or entry.get('id') for entry in entries])
+
+        (self.root / 'plugins/unknown/plugin.json').parent.mkdir(parents=True)
+        (self.root / 'plugins/unknown/plugin.json').write_text(
+            json.dumps({'format': 'unknown/1', 'id': 'unknown'}), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'unsupported source Api'):
+            audit.generate_catalogs(self.root)
+
     def test_snapshot_never_downloads_or_executes_candidate_scripts(self):
         tree = {'tree': [{'path': 'install.ps1', 'type': 'blob', 'mode': '100644', 'size': 5},
                          {'path': 'security/audit.py', 'type': 'blob', 'mode': '100644', 'size': 5}]}

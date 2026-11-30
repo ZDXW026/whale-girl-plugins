@@ -105,6 +105,9 @@ def generate_catalogs(root):
         check(file.is_file() and not file.is_symlink() and file.stat().st_size <= 8192, 'invalid source manifest')
         entry = json_data(file.read_bytes())
         check(isinstance(entry, dict), 'invalid source manifest')
+        # v5 清单由可信 gate 单独派生，不参与 legacy Api 目录生成。
+        if entry.get('format') == 'whale-plugin/1':
+            continue
         catalog = 'index-personas.json' if entry.get('Kind') == 'persona' else next(
             (name for name, version in CATALOGS.items() if version == entry.get('Api')), None)
         check(catalog is not None, 'unsupported source Api')
