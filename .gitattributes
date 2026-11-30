@@ -5,3 +5,6 @@
 
 # 隔离适配器与 pin 绑定原始字节，跨平台固定 LF。
 /security/harness/*.cjs text eol=lf
+
+# Skill 完整性校验绑定发布字节，所有平台固定 LF。
+/scripts/skills/** text eol=lf

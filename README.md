@@ -2,6 +2,16 @@
 
 本仓库维护鲸鲸启动器的插件目录与安装包：人设包走 `index-personas.json`，`whale-plugin/1` 插件走 `index-v5.json`。目录条目、下载地址和 SHA-256 由 CI 从 `plugins/` 与 `packages/` 生成，投稿只提交源码和固定版本的 ZIP。
 
+## AI 插件作者 Skill
+
+[whale-plugin-author](scripts/skills/whale-plugin-author/SKILL.md) 提供独立的 0–4 级模板、源码构建、校验与打包工具。优先最低充分等级，4 级公开能力仍不足才定向调查宿主源码；制作不自动安装、启用或投稿。
+
+可对 Codex 说：
+
+> 从 Banan1cee/whale-girl-plugins 的 scripts/skills/whale-plugin-author 安装插件作者 skill。先解析 main 为完整提交，使用内置 skill-installer，不覆盖已有版本，不安装插件。
+
+安装方法、来源记录和实际市场审核流程见 [市场与安装](scripts/skills/whale-plugin-author/references/market.md)。安装之后用 `$whale-plugin-author` 描述你的需求。skill 代码与维护测试不属于插件安装包或市场生成索引。
+
 ## 1. 仓库里有什么
 
 | 文件                                                                 | 内容                                                      |
