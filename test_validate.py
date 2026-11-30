@@ -587,6 +587,36 @@ class V5Tests(unittest.TestCase):
         self.assertFalse(output['ok'])
         self.assertTrue(output['errors'])
 
+    @unittest.skipUnless(shutil.which('git'), 'git is required for checkout fidelity')
+    def test_checkout_preserves_package_and_display_bytes_with_autocrlf(self):
+        plugin = self.root / 'plugins' / 'checkout-fixture'
+        plugin.mkdir()
+        files = {
+            'plugins/checkout-fixture/plugin.json': b'{"entry":"plugin.js"}\n',
+            'plugins/checkout-fixture/plugin.js': b'exports.providers = {};\r\n',
+            'plugins/checkout-fixture/README.md': b'# README\nsecond line\r\n',
+            'packages/checkout-fixture-1.0.0.zip': b'PK\x03\x04\r\n\x00\xff',
+        }
+        for name, data in files.items():
+            (self.root / name).write_bytes(data)
+        attributes = HERE / '.gitattributes'
+        (self.root / '.gitattributes').write_bytes(attributes.read_bytes() if attributes.exists() else b'')
+
+        def git(*args):
+            return subprocess.run(['git', '-C', str(self.root), *args], check=True,
+                                  capture_output=True)
+
+        git('init', '-q')
+        git('config', 'core.autocrlf', 'true')
+        git('config', 'core.safecrlf', 'false')
+        git('add', '.gitattributes', 'plugins', 'packages')
+        for name in files:
+            (self.root / name).unlink()
+        git('checkout-index', '--all', '--force')
+        for name, data in files.items():
+            with self.subTest(path=name):
+                self.assertEqual((self.root / name).read_bytes(), data)
+
     @unittest.skipUnless(shutil.which('node') and shutil.which('git'), 'node and git are required')
     def test_updated_at_is_derived_from_git_and_cannot_be_forged(self):
         manifest = base_manifest()

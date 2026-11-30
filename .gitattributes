@@ -1,0 +1,4 @@
+# 插件源码、展示文件与安装包按原始字节绑定哈希，禁止检出时自动改写换行。
+/plugins/** -text
+/packages/*.zip -text
+/index*.json text eol=lf
