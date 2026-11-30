@@ -5,7 +5,7 @@
     "path": "src/services/pluginProtocolRegistry.json",
     "sha256": "8dc311c71f338ec9cd63a87805e82bc670000c66e14709ec715856d9d3a8a819",
     "copiedAt": "2026-11-30",
-    "commitNote": "Pinned to final host commit 00c6053; the copied registry includes message.sendCover@1 and matches the runtime pin. harness.state remains pending until the fixed image passes."
+    "commitNote": "Pinned to host commit 00c6053; the registry includes message.sendCover@1 and matches the verified runtime pin. Fixed-image verification evidence: security/verification/2026-11-30-fixed-image.json."
   },
   "registry": {
     "format": "whale-plugin/1",
