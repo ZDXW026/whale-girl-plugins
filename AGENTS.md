@@ -9,11 +9,11 @@
 - 清单必须写 `format: "whale-plugin/1"`、`level`、`id`、`entry`、`runtime`、`provides`；`id` 小写字母开头，只含小写字母、数字和短横线。
 - `provides` 的键必须是 `protocol.json` 里该等级允许的扩展点，`mode`/`scope` 必须合法；`task.tick@1` 还要写 `intervalSeconds`。
 - `calls` 是宿主能力白名单：4 级只能声明 `protocol.json` 中 4 级 `calls` 列出的能力；1–3 级 `calls` 必须为空。
-- 3 级可在清单写 `dataAccess`（`chat.history` / `model.prompt`），且必须同时声明 `chat.reply@1`；1–2 级不得声明。
+- 3 级可在清单写 `dataAccess`（`chat.history` / `model.prompt`），且必须声明实际使用的 `chat.*` 提供者；1–2 级不得声明。
 - 0 级必须 `provides: {}`、`calls: []`，不得声明 `settingsSchema` / `dataAccess`，`minAppVersion` 不低于 4.3.0。
 - `protocol.json` 是宿主 `pluginProtocolRegistry.json` 的副本，`_source` 记录来源仓库、提交与 sha256；等级、能力、schema 与大小限制都以它为准，升级协议时重新复制并更新 `_source`。
 
-大小限制：清单 ≤8 KiB；1–3 级 Wasm ≤512 KiB；4 级 `plugin.js` ≤8 MiB；0 级 `theme.json` ≤64 KiB；安装包 ≤16 MiB。
+大小限制：清单 ≤32 KiB；1–3 级 Wasm ≤512 KiB；4 级 `plugin.js` ≤8 MiB；0 级 `theme.json` ≤64 KiB；安装包 ≤16 MiB。
 
 ## 2. 目录与生成规则
 
@@ -21,11 +21,10 @@
 | --- | --- | --- |
 | `index-personas.json` | 人设包 | `scripts/build-index.js` |
 | `index-v5.json` | whale-plugin/1 插件与 0 级主题 | `scripts/build-index.js` |
-| `index.json` / `index-v2.json` / `index-v3.json` / `index-v4.json` | 旧 Api 1–4 历史格式目录 | `scripts/build-index.js` |
 
 `index-v5.json` 的条目形状是 `{ manifest, manifestSha256, package: { path, download, sha256, bytes }, display }`，下载地址固定在 `main/packages/<id>-<version>.zip`。
 
-`plugins/<id>/legacy/plugin.json` 是旧 Api 1-4 源码位置，`packages/` 中的已发布 ZIP 是旧目录清单的事实源；顶层 `plugin.json` 是当前 v5 源码。旧目录和 v5 可以共用同一个 ID，但同一个 `id-version.zip` 不能对应两份不同包。
+当前源码放在 `plugins/<id>/`，归档实现不作为创作模板。兼容记录仅见根 README；不要改动已发布包和追溯文件。
 
 **不要手改任何 `index*.json`。** 合并后由 `.github/workflows/index.yml` 在可信 base 上运行 `scripts/build-index.js` 生成目录；`validate-market` 用 `validate.py` 校验目录与包；`market-security` 按 `security/` 的规则检测。
 
@@ -35,20 +34,21 @@
 2. 自检：
 
    ```bash
-   node scripts/package.js plugins/<id>       # 生成 packages/<id>-<version>.zip，只含清单与入口
    node scripts/submit.js plugins/<id>        # 打包 + 生成目录副本 + 跑 validate.py
-   python validate.py                         # 全仓目录与包校验
+   python validate.py                       # 校验工作区已有目录；新包以 submit 临时副本校验为准
    ```
 
+submit 已包含打包，不要先执行 package 再重复生成同版本包；缺 Python 而跳过校验时不能声称自检通过。
+
 3. PR 只提交 `plugins/<id>/` 与 `packages/<id>-<version>.zip`，目标固定 `Banan1cee/whale-girl-plugins:main`；目录条目、下载地址和 SHA-256 由 CI 生成。
-4. 同一 ID 更新提高 `Version`、作者不变；已发布的同版本 ZIP 不可覆盖，撤回只移除目录条目。
+4. 同一 ID 更新提高 `version`、作者不变；已发布的同版本 ZIP 不可覆盖，撤回只移除目录条目。
 5. 没有可用客户端做安装自测时，在 PR 里写清自测范围（例如只跑了 `package.js`、`validate.py`），不要写成已验证客户端行为。
 
-旧 Api 3/4 的投稿仍按历史流程带 `provenance/<id>-<version>.json`；whale-plugin/1 不需要溯源文件，也不需要作者签名——目录与包的完整性由 CI 生成的 SHA-256 保证。
+当前插件投稿不新增 provenance 或作者签名文件；可信门禁报告绑定源码提交与包 SHA-256，签署只覆盖实际通过检查的包。
 
 ## 4. 人设包
 
-人设包是纯数据，走 `index-personas.json`，不属于 whale-plugin/1 的等级体系：`plugin.json` 写 `Api: 1`、`Kind: "persona"`，`persona.json` 只允许 `customPrompt`（正文 1–24000 字，文件 ≤64 KiB），ZIP 根目录只有这两个文件。人设包不执行代码、不需要授权、不做动态检测；作者也可以直接把 ZIP 发给别人，用启动器「从本地安装」导入。
+人设包的独立格式和分享流程只在 [根 README](README.md#人设包) 说明，不属于本页的等级插件创作流程。不要把它套用为工具或消息插件模板。
 
 ## 5. 设置、文档与展示
 
@@ -61,20 +61,17 @@
 
 - `security.yml` 使用 `pull_request_target`，只 checkout 可信 base 的检查器；候选分支只作为数据读取，候选源码、构建脚本和自带测试都不执行。
 - 静态检查覆盖清单、实际包内容、ZIP 白名单、大小、符号链接、重复 JSON 键与 SHA-256；声明与包内容不符即失败。
-- 4 级需要完整系统权限，检测在固定镜像、固定宿主版本、无网络、无凭据、只读挂载和资源限制下运行；检测通过不代表代码无害。
+- 1–4 级在固定镜像、固定宿主版本、无网络、无凭据、只读挂载和资源限制下检测；4 级启用时仍需确认完整系统权限。检测通过不代表代码无害。
 - `security-selftest.yml` 验证检测流程本身；正式门禁与 attestation 以 `security.yml` 在默认分支的运行结果为准。
 - 已发布的包不可变：不覆盖、不删除、不改目录里已绑定的哈希；需要修复时发新版本，撤回只移除目录条目。
 - 检测器与工作流变更须维护者审核；不得在可信流程里执行候选源码或构建脚本。
 
-## 7. 历史格式：Api 1–4
+## 7. 创作与适配文档
 
-以下内容保留给历史版本与旧条目追溯，新投稿不再使用这些格式：
-
-- **Api 1/2**：`index.json` / `index-v2.json`；Api 1 工具只能读取用户在该工具页面输入的文字，Wasm 没有联网、读取微信或代发消息接口；Api 2 支持 UTF-8 文本输出，可声明 `HostAction: chat.summary`。
-- **Api 3**：`index-v3.json`，`Kind: message`，七个消息扩展点（`chat.received`、`chat.pre_reply`、`chat.prompt`、`chat.generate`、`chat.reply`、`chat.before_send`、`chat.dispatched`）。启用时确认持续参与消息处理，停用撤销授权，更新后重新启用；`chat.history` 与 `model.prompt` 分别声明、分别允许读取最近 12 条会话消息与读取/替换本轮系统提示词。每版本需要 `provenance/<id>-<version>.json`，并通过 `security.yml` 的检测。`chat.dispatched` 只是网关提交结果，不能据此声称微信已经送达。
-- **Api 4**：`index-v4.json`，`plugin.js` + `system.full` 完整系统权限，说明见 [docs/api4.md](docs/api4.md)；逐版本溯源规则沿用。
-
-旧目录保留历史包供旧客户端使用；同一 ID 的新功能进入 `index-v5.json`。旧包保真不等于 4.3 适配完成，不能只改等级或元数据宣称降权。
+- [创作指南](docs/authoring.md)：等级、清单、处理器、设置和测试。
+- [4 级 Node](docs/node-plugins.md)：宿主调用、完整系统权限与打包。
+- [适配检查](docs/adaptation.md)：行为差异、授权和验收。
+- [投稿指南](docs/submission.md)：单次自检、PR 范围和 CI。
 
 ## 8. 给 DSH 和其他编码代理
 

@@ -1,6 +1,6 @@
 # 鲸鲸插件市场
 
-本仓库维护鲸鲸启动器的插件目录与安装包：人设包走 `index-personas.json`，`whale-plugin/1` 插件走 `index-v5.json`，旧客户端继续使用 Api 1-4 历史目录。目录条目、下载地址和 SHA-256 由 CI 从 `plugins/` 与 `packages/` 生成，投稿只提交源码和固定版本的 ZIP。
+本仓库维护鲸鲸启动器的插件目录与安装包：人设包走 `index-personas.json`，`whale-plugin/1` 插件走 `index-v5.json`。目录条目、下载地址和 SHA-256 由 CI 从 `plugins/` 与 `packages/` 生成，投稿只提交源码和固定版本的 ZIP。
 
 ## 1. 仓库里有什么
 
@@ -8,14 +8,13 @@
 | ------------------------------------------------------------------ | ------------------------------------------------------- |
 | `index-personas.json`                                              | 人设包（`plugin.json` + `persona.json`，纯数据，不执行代码）           |
 | `index-v5.json`                                                    | `whale-plugin/1` 插件目录，包含 0 级主题与 1–4 级可执行插件              |
-| `index.json` / `index-v2.json` / `index-v3.json` / `index-v4.json` | 旧 Api 1–4 的历史格式目录，保留旧客户端安装能力                           |
 | `packages/<id>-<version>.zip`                                      | 安装包，按版本不可覆盖                                             |
 | `plugins/<id>/`                                                    | 作者源码与展示资料（`plugin.json`、入口、README、可选 `market.json` 与图片） |
 | `protocol.json`                                                    | 宿主注册表副本，`_source` 记录来源仓库、提交与 sha256                     |
 | `validate.py`                                                      | 目录与安装包的静态校验器，`index-v5.json` 也在校验范围内                    |
 | `security/`                                                        | 分级检测、隔离运行与溯源工具                                          |
 
-`index-v5.json` 由 `scripts/build-index.js` 从 `plugins/` 和 `packages/` 生成，任何人都不手改目录文件。旧目录和 v5 可以共用同一个插件 ID，但使用不同版本和安装包；详见 [docs/legacy-catalog.md](docs/legacy-catalog.md)。
+`index-v5.json` 由 `scripts/build-index.js` 从 `plugins/` 和 `packages/` 生成，任何人都不手改目录文件。创作、适配和投稿分别见 [作者指南](docs/authoring.md)、[适配检查](docs/adaptation.md) 和 [投稿指南](docs/submission.md)。
 
 ## 2. whale-plugin/1：等级与包结构
 
@@ -45,14 +44,13 @@ plugins/<id>/
   preview.png          # 可选配图，最多 8 张，单张不超过 2 MiB，不进 ZIP
 ```
 
-四步交付：
+先用一次 submit 完成打包和新包静态自检，再选择性预览：
 
 ```bash
-node scripts/package.js plugins/<id>          # 只把清单和入口打进 packages/<id>-<version>.zip，打印 SHA-256
 node scripts/submit.js plugins/<id>           # 打包 + 在临时副本里生成目录 + 跑 validate.py
 node scripts/build-index.js --out <目录>      # 本地预览生成的目录：写到指定目录，不动工作区
 node scripts/build-index.js --check           # 只比对不写文件：目录与 plugins/ + packages/ 同步则打印「目录已和源码同步。」并退出 0
-python validate.py                            # 校验整个仓库的目录与包
+python validate.py                            # 校验工作区已有目录；新投稿优先以上面的 submit 为准
 ```
 
 `--check` 是改完 `plugins/` 或 `packages/` 之后的本地自查：它按源码重算目录条目，逐个比对已提交的 `index*.json`，漂移时列出不一致的文件名并退出 1，不会替你重生成。CI 不用 `--check`——`.github/workflows/index.yml` 用可信 base 的 `build-index.js` 在临时副本里**重新生成**目录再跑 `validate.py`，main 上则由 `sync-catalog` 把生成结果自动提交回仓库。
@@ -61,17 +59,12 @@ python validate.py                            # 校验整个仓库的目录与�
 
 合并后由 `.github/workflows/index.yml` 运行 `scripts/build-index.js` 生成 `index-v5.json`，`validate-market` 用 `validate.py` 校验目录与包，`market-security` 按 `security/` 的规则做检测并产出报告与 attestation。
 
-### 人设包（纯数据，当前仍在使用）
-
-人设包不走 whale-plugin/1 的等级体系：`plugins/<id>/plugin.json` 写 `Api: 1`、`Kind: "persona"`，加一份只含 `customPrompt` 正文的 `persona.json`，由 `scripts/build-index.js` 写进 `index-personas.json`。作者也可以直接把 ZIP 发给别人，用启动器「从本地安装」导入。
-
 ## 4. 市场规则
 
-- 同一 ID 更新必须提高 `Version`、保持作者一致；已发布的同版本 ZIP 不可覆盖，撤回只移除目录条目。
+- 同一 ID 更新必须提高 `version`、保持作者一致；已发布的同版本 ZIP 不可覆盖，撤回只移除目录条目。
 - 展示元数据 `plugins/<id>/market.json` 只接受 `readme`、`images`、`donation`；`readme` 默认 `README.md`（≤64 KiB），`images` 最多 8 张（PNG/JPG/GIF，单张 ≤2 MiB），`donation` 只接受爱发电个人主页链接。
 - 更新时间由生成器从 Git 提交时间推导，作者不能手写。
 - 目录条目的 `manifest`、`package.sha256`、`display` 由 CI 生成；`manifestSha256` 绑定清单原始字节。
-- 旧目录 `index.json`–`index-v4.json` 保留历史条目的原始包；新功能和新版本投 `index-v5.json`。旧包保真不代表 4.3 已适配。
 
 ## 5. 安全检测
 
@@ -79,7 +72,7 @@ python validate.py                            # 校验整个仓库的目录与�
 
 - `security.yml` 使用 `pull_request_target`，只 checkout 可信 base 的检查器；候选分支只作为数据读取，候选源码、构建脚本和自带测试都不执行。
 - 0–3 级与 4 级都做静态检查：清单、实际包内容、ZIP 白名单、大小、符号链接、重复 JSON 键、SHA-256；声明与包内容不符即失败。
-- 4 级需要完整系统权限，检测使用固定镜像与固定宿主版本、无网络、无凭据、只读挂载和资源限制；检测通过不代表代码无害。
+- 1–4 级均在固定镜像与固定宿主版本中隔离检测；无网络、无凭据、只读挂载和资源限制。4 级在用户机器上仍需完整系统权限，检测通过不代表代码无害。
 - `security-selftest.yml` 验证检测流程本身；正式门禁与 attestation 以 `security.yml` 在默认分支的运行结果为准。
 
 ## 6. 展示资料（可选）
@@ -96,21 +89,32 @@ python validate.py                            # 校验整个仓库的目录与�
 
 字段超出白名单、图片越界或 donation 非爱发电地址会导致目录生成失败。README 里引用的本地图片必须在 `images` 里声明。
 
-## 7. 历史格式（Api 1–4）
+<a id="历史兼容说明"></a>
 
-旧 Api 1–4 的目录、溯源与文档仍保留在仓库里，便于历史版本与旧条目追溯：
+## 7. 历史兼容说明（仅供追溯）
 
-- Api 1/2 工具：`index.json`、`index-v2.json`。
-- Api 3 消息插件：`index-v3.json`，每版本需要 `provenance/<id>-<version>.json`。
-- Api 4 完整权限插件：`index-v4.json`，说明见 [docs/api4.md](docs/api4.md)。
+旧 API 1–4 仅为已发布客户端保留，**不再作为插件新投稿、创作或适配目标**。旧协议的说明集中在本节，其余指南以 `whale-plugin/1` 为准。
 
-这些都按历史格式处理，不再接收新投稿；新插件请用 `whale-plugin/1`。旧条目照常按各自的校验规则工作。
+- API 1/2 工具分别保留在 `index.json`、`index-v2.json`。
+- API 3 消息插件保留在 `index-v3.json`；历史来源记录保留在 `provenance/`。
+- API 4 JavaScript 完整权限插件保留在 `index-v4.json`，当时使用 `system.full` 与 Hooks，不能直接当作当前 4 级清单。
+- `plugins/<id>/legacy/` 保存归档实现，安装包与追溯记录保持原样；完整历史教程可通过 Git 历史查看，不作为现行投稿指引。
+- 相同 ID 可保留历史频道并新增当前 v5 包，但不同内容不能共用一个版本 ZIP；不能覆盖或删除已发布包。
+- 历史包保留不代表完成 4.3 适配。新包必须按当前等级、provides/calls、数据授权和行为测试独立验收，见 [适配验收表](docs/plugin-parity.md)。
+
+<a id="人设包"></a>
+
+### 人设包（纯数据，当前仍在使用）
+
+人设包不走 whale-plugin/1 的等级体系：`plugins/<id>/plugin.json` 写 `Api: 1`、`Kind: "persona"`，加一份只含 `customPrompt` 正文的 `persona.json`，由 `scripts/build-index.js` 写进 `index-personas.json`。作者也可以直接把 ZIP 发给别人，用启动器「从本地安装」导入。
 
 ## 8. 参考文档
 
 | 想知道 | 去哪看 |
 | --- | --- |
-| 新协议作者配方（Node/Wasm/主题） | [宿主仓库·插件作者入门](https://github.com/Banan1cee/whale_girl/blob/main/docs/插件作者入门.md) |
+| 市场内创作、适配和投稿 | [创作](docs/authoring.md) · [适配](docs/adaptation.md) · [投稿](docs/submission.md) |
+| 4 级 Node 调用与权限 | [Node 指南](docs/node-plugins.md) |
+| 宿主作者配方（Node/Wasm/主题） | [宿主仓库·插件作者入门](https://github.com/Banan1cee/whale_girl/blob/main/docs/插件作者入门.md) |
 | 协议细节、能力表与失败码 | [宿主仓库·插件协议](https://github.com/Banan1cee/whale_girl/blob/main/docs/插件协议.md) |
 | whale-plugin/1 最小示例 | [`examples/whale-plugin-v5/`](examples/whale-plugin-v5/) |
 | 检测、隔离与溯源 | [`security/README.md`](security/README.md) |

@@ -1,19 +1,26 @@
 ## 本次改动
 
-<!-- 插件投稿请填下面的项目。市场文档或维护改动请说明改动范围，插件专用项可填不适用。 -->
+<!-- 插件按 whale-plugin/1 填写；纯市场维护请说明范围和验证，插件项可填不适用。 -->
 
-- 插件 ID 和版本
-- 最低鲸鲸版本和插件 API
-- 源码位置（`plugins/<id>/` 内）和构建步骤
-- 使用的宿主扩展点、权限和数据
-- 实测版本、安装及启停结果
-- 类型：纯人设 / Api 1-2 工具 / Api 3 消息插件
-- Api 3：发布者 GitHub 数字 ID、固定源码 commit、provenance 文件及安全报告；纯人设填不适用
+- 插件 ID、version、author、最低客户端版本：
+- 等级（0–4）、entry 与 runtime：
+- provides（mode / scope；定时任务含 intervalSeconds）：
+- calls、dataAccess、完整系统权限和外部依赖：
+- 源码位置、构建命令、安装包路径：
+- 设置字段和可复制 JSON：
+- 行为测试、宿主测试及实际客户端试装结果：
+- 尚未实现或尚未验证的能力：
 
 ## 投稿自查
 
-- [ ] PR 的目标仓库和分支是 `Banan1cee/whale-girl-plugins:main`。
-- [ ] 只加了 `plugins/<id>/` 和 `packages/<id>-<version>.zip`，**没有手改 `index*.json`**。
-- [ ] ZIP 根目录只有该类型允许的文件，清单与包内一致。
-- [ ] 所有插件配置和操作均在插件卡片的「设置」。
-- [ ] 所用扩展点在申报版本可用；本地跑过 `node scripts/build-index.js --out <目录>` 与 `python validate.py`。
+- [ ] 目标为 `Banan1cee/whale-girl-plugins:main`。
+- [ ] 插件投稿只修改 `plugins/<id>/` 和 `packages/<id>-<version>.zip`，与维护改动分开。
+- [ ] 使用 `whale-plugin/1`，声明和实现符合当前 `protocol.json`。
+- [ ] ZIP 根目录仅 `plugin.json` 和等级入口，包内与源码一致，不覆盖已有版本。
+- [ ] 更新提高 `version`、保持 `author`，设置和状态迁移已说明。
+- [ ] 配置与操作集中在插件卡片「设置」，默认值和错误处理已验证。
+- [ ] `node scripts/submit.js plugins/<id>` 完成，Python 校验未跳过。
+- [ ] 不手改 `index*.json`，不为当前插件新增 provenance 或作者签名文件。
+- [ ] 授权拒绝、停用、取消和外部依赖失败已有测试；未试装的部分如实注明。
+
+创作、适配与投稿细节见 [投稿指南](../docs/submission.md)。人设包独立格式见根 README。

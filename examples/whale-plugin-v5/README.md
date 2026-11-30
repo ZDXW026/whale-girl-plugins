@@ -10,7 +10,6 @@
 
 ```bash
 # 先复制到 plugins/<你自己的 id>，并修改清单里的 id / name / author / version
-node scripts/package.js plugins/<id>
 node scripts/submit.js plugins/<id>
 ```
 
@@ -39,3 +38,7 @@ schema 和大小限制都以它为准。不要手改 `index*.json`：`index-v5.j
 - `donation`：可选；只接受 `https://afdian.com/a/<个人主页>`（或 `www.afdian.com`），
   不写就不展示。未配置或非法地址不会出现在目录里。
 - 更新时间由生成器从 Git 提交时间推导，作者不能手写，因而不能伪造。
+
+创作流程见 [作者指南](../../docs/authoring.md)，已有实现迁移见 [适配检查](../../docs/adaptation.md)，发布步骤见 [投稿指南](../../docs/submission.md)。submit 已包含打包，不要先生成同版本 ZIP 再重复提交自检。
+
+复制主题示例并修改插件 ID 时，`theme.json` 的 `id` 也必须与 `plugin.json` 同步，否则包校验会拒绝。
