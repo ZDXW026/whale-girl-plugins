@@ -1,11 +1,11 @@
 {
   "_source": {
     "repo": "https://github.com/Banan1cee/whale_girl",
-    "commit": "1d7fb0af8b0bfeecdef7ade42096f606d4186d86",
+    "commit": "68b6d3cc947894064d62cb9e155989a9016b59c2",
     "path": "src/services/pluginProtocolRegistry.json",
-    "sha256": "ad2b70dcd7b456eddc1ffdffcfbd2812319b814cd5c619b9d0a8d63f3cfd563f",
-    "copiedAt": "2026-11-25",
-    "commitNote": "Registry is an uncommitted working-tree snapshot; commit is its parent revision, not its content identity. Verify sha256; bind a reviewed source commit before release."
+    "sha256": "1575ffb4baf022e21d4ddb8fc3a20e995b80a506fc79ab4eb15d10b6d63bf4a6",
+    "copiedAt": "2026-11-30",
+    "commitNote": "Pinned to the reviewed host commit; sha256 identifies the copied source registry."
   },
   "registry": {
     "format": "whale-plugin/1",
@@ -87,6 +87,7 @@
           "message.send@1",
           "settings.read@1",
           "features.read@1",
+          "features.control@1",
           "persona.read@1",
           "memory.recent@1",
           "reminders.list@1",
@@ -412,6 +413,13 @@
         "requiresConsent": true,
         "enabled": false
       },
+      "pat.ack@1": {
+        "inputSchema": "pat.ack.input@1",
+        "outputSchema": "pat.ack.output@1",
+        "sideEffect": "local-write",
+        "requiresConsent": false,
+        "enabled": true
+      },
       "settings.read@1": {
         "inputSchema": "json",
         "outputSchema": "json",
@@ -420,10 +428,17 @@
         "enabled": true
       },
       "features.read@1": {
-        "inputSchema": "json",
-        "outputSchema": "json",
+        "inputSchema": "empty-object",
+        "outputSchema": "features.read.output@1",
         "sideEffect": "none",
         "requiresConsent": false,
+        "enabled": true
+      },
+      "features.control@1": {
+        "inputSchema": "features.control.input@1",
+        "outputSchema": "features.control.output@1",
+        "sideEffect": "runtime-state",
+        "requiresConsent": true,
         "enabled": true
       },
       "persona.read@1": {
@@ -750,6 +765,227 @@
         "type": "object",
         "properties": {},
         "required": [],
+        "additionalProperties": false
+      },
+      "pat.ack.input@1": {
+        "type": "object",
+        "properties": {
+          "patId": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "patId",
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "pat.ack.output@1": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "settled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "settled"
+        ],
+        "additionalProperties": false
+      },
+      "features.control.input@1": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "disable",
+              "release"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "enum": [
+              "stickers",
+              "pat",
+              "envContext",
+              "memorySnapshot",
+              "relations",
+              "careGroups",
+              "careOthers",
+              "momentsPublish",
+              "proactiveCare"
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "features.read.output@1": {
+        "type": "object",
+        "properties": {
+          "features": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "desc": {
+                  "type": "string",
+                  "maxLength": 1200
+                },
+                "value": {
+                  "type": "boolean"
+                },
+                "baseValue": {
+                  "type": "boolean"
+                },
+                "disabledBy": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 48
+                  }
+                },
+                "default": {
+                  "type": "boolean"
+                },
+                "experimental": {
+                  "type": "boolean"
+                },
+                "controllable": {
+                  "type": "boolean"
+                },
+                "effect": {
+                  "type": "string",
+                  "enum": [
+                    "runtime",
+                    "startup",
+                    "restart",
+                    "protected"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "path",
+                "label",
+                "desc",
+                "value",
+                "baseValue",
+                "disabledBy",
+                "default",
+                "experimental",
+                "controllable",
+                "effect"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "features"
+        ],
+        "additionalProperties": false
+      },
+      "features.control.output@1": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "disable",
+              "release"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "desc": {
+            "type": "string",
+            "maxLength": 1200
+          },
+          "value": {
+            "type": "boolean"
+          },
+          "baseValue": {
+            "type": "boolean"
+          },
+          "disabledBy": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 48
+            }
+          },
+          "default": {
+            "type": "boolean"
+          },
+          "experimental": {
+            "type": "boolean"
+          },
+          "controllable": {
+            "type": "boolean"
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "runtime",
+              "startup",
+              "restart",
+              "protected"
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "key",
+          "path",
+          "label",
+          "desc",
+          "value",
+          "baseValue",
+          "disabledBy",
+          "default",
+          "experimental",
+          "controllable",
+          "effect"
+        ],
         "additionalProperties": false
       },
       "status.summary@1": {
