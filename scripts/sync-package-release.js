@@ -12,16 +12,19 @@ function missingPackageFiles(catalog, assets) {
   const found = new Set();
   const missing = [];
   for (const plugin of catalog) {
-    if (!/^[a-z][a-z0-9-]{0,47}$/.test(plugin.Id) || !/^\d+(?:\.\d+){1,3}$/.test(plugin.Version)
-        || !/^[a-f0-9]{64}$/.test(plugin.Sha256)) {
+    const id = plugin.manifest ? plugin.manifest.id : plugin.Id;
+    const version = plugin.manifest ? plugin.manifest.version : plugin.Version;
+    const sha256 = plugin.manifest ? plugin.package?.sha256 : plugin.Sha256;
+    if (!/^[a-z][a-z0-9-]{0,47}$/.test(id) || !/^\d+(?:\.\d+){1,3}$/.test(version)
+        || !/^[a-f0-9]{64}$/.test(sha256)) {
       throw new Error('目录中有无效的插件包坐标');
     }
-    const name = `${plugin.Id}-${plugin.Version}.zip`;
+    const name = `${id}-${version}.zip`;
     if (found.has(name)) throw new Error(`目录包含重复的安装包：${name}`);
     found.add(name);
     const asset = byName.get(name);
     if (!asset) missing.push(name);
-    else if (asset.state !== 'uploaded' || asset.digest !== `sha256:${plugin.Sha256}`) {
+    else if (asset.state !== 'uploaded' || asset.digest !== `sha256:${sha256}`) {
       throw new Error(`已发布资产与市场目录不符：${name}`);
     }
   }

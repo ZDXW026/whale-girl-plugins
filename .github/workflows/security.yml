@@ -19,6 +19,15 @@ on:
   push:
     branches: [main, 'feat/4.3']
   workflow_dispatch:
+    inputs:
+      audit_commit:
+        description: '待重新检测的本仓库提交 SHA（完整 40 位）'
+        required: true
+        type: string
+      audit_base:
+        description: '该投稿原有的可信 main 基线 SHA（完整 40 位）'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -73,9 +82,9 @@ jobs:
       - name: 只读静态审查（不执行候选代码/脚本/工作流）
         env:
           AUDIT_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          AUDIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          AUDIT_SHA: ${{ inputs.audit_commit || github.event.pull_request.head.sha || github.sha }}
           AUDIT_BASE_REPO: ${{ github.repository }}
-          AUDIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+          AUDIT_BASE: ${{ inputs.audit_base || github.event.pull_request.base.sha || github.event.before || '' }}
           SUBMITTER: ${{ github.event.pull_request.user.login || github.actor }}
           SUBMITTER_ID: ${{ github.event.pull_request.user.id || github.actor_id }}
           GH_READ_TOKEN: ${{ github.token }}
@@ -162,7 +171,7 @@ jobs:
   attest:
     name: 签署已检测包哈希清单
     needs: [static, isolate]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -176,7 +185,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: security-isolation-${{ github.run_id }}
-          path: ${{ runner.temp }}/gate
+          path: ${{ runner.temp }}/gate/isolated
       - name: 只有投稿模式才签署（maintenance push 明确跳过）
         id: gate
         env:
