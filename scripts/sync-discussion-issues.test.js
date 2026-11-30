@@ -37,3 +37,20 @@ test('重复标记或编号归属冲突时停下来，避免把入口绑错', ()
   assert.throws(() => syncDiscussions([plugin('new')], {}, [botIssue(60, 'new'), botIssue(61, 'new')], () => assert.fail()), /多个/);
   assert.throws(() => syncDiscussions([plugin('new')], { old: 60 }, [botIssue(60, 'new')], () => assert.fail()), /已被使用/);
 });
+
+// v5 与旧目录会共用 ID，自动评论入口必须读出两种清单格式并复用已有讨论。
+test('v5 清单识别与旧目录混排时沿用同一个讨论帖', () => {
+  const created = [];
+  const catalog = [
+    { manifest: { id: 'new-v5', name: '新版插件' } },
+    plugin('new-v5', '旧版插件'),
+    { manifest: { id: 'old-v5', name: '已有新版' } },
+  ];
+  const result = syncDiscussions(catalog, { 'old-v5': 70 }, [], (issue) => {
+    created.push(issue);
+    return { number: 71 };
+  });
+  assert.deepEqual(result, { 'old-v5': 70, 'new-v5': 71 });
+  assert.equal(created.length, 1);
+  assert.equal(created[0].title, '插件讨论｜新版插件');
+});

@@ -24,14 +24,14 @@ function syncDiscussions(catalog, current, issues, createIssue) {
   }
 
   for (const plugin of catalog) {
-    const id = plugin.Id;
+    const id = plugin.manifest?.id ?? plugin.Id;
     if (!ID.test(id)) throw new Error('目录包含无效的插件 ID');
     if (Object.hasOwn(mapping, id)) continue;
     const existing = createdById.get(id) || [];
     if (existing.length > 1) throw new Error('插件 ' + id + ' 有多个自动讨论帖，请先核对对应关系');
 
     // Issue 建好但目录提交失败时，可以按标记找回编号，继续上次同步。
-    const name = String(plugin.Name || id).replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 120) || id;
+    const name = String(plugin.manifest?.name || plugin.Name || id).replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 120) || id;
     const number = existing[0] ?? createIssue({
       title: '插件讨论｜' + name,
       body: [
@@ -61,7 +61,7 @@ function main() {
   const mappingFile = path.join(root, 'discussion-issues.json');
   const catalog = Object.values(collect(root)).flat();
   const current = fs.existsSync(mappingFile) ? JSON.parse(fs.readFileSync(mappingFile, 'utf8').replace(/^\uFEFF/, '')) : {};
-  if (catalog.every((plugin) => Object.hasOwn(current, plugin.Id))) return;
+  if (catalog.every((plugin) => Object.hasOwn(current, plugin.manifest?.id ?? plugin.Id))) return;
   const resource = 'repos/' + REPOSITORY + '/issues';
   const issues = ghApi(['--paginate', '--slurp', resource + '?state=all&per_page=100']).flat();
   const mapping = syncDiscussions(catalog, current, issues, ({ title, body }) =>
