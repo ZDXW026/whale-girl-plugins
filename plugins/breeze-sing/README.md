@@ -1,6 +1,6 @@
 # Breezeblue 翻唱（breeze-sing）· whale-plugin/1
 
-这是 `breeze-sing` 从旧 **Api 4 JavaScript** 迁移到 **4 级 `whale-plugin/1`** 的版本。旧源码完整保留在 `legacy/`，不进入安装包。
+`breeze-sing` 使用 **4 级 `whale-plugin/1`**，最低鲸鲸 4.3.0。安装包只包含当前清单与 Node 入口；归档实现不进入包。
 
 > **与 `breezeblue-sing` 共用同一份引擎代码**：两个目录的 `plugin.js` 逐字节相同（SHA-256 `a73f4901e0a28c3d32a0a63fc2799ee242991d0bf2d06e225d833c3ef9de8232`，35101 字节），`plugin.json` 只有 `id`/`name`/`author`/`version` 四个字段不同（`description`、`settingsSchema`、`provides`、`calls` 完全一致）。也就是说两者是同一实现的两个目录条目，不是两套功能；改行为时两个目录都要改。是否合并成一条由维护者决定（见市场仓库 issue）。
 

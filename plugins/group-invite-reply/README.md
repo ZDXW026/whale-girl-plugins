@@ -22,7 +22,7 @@
 
 ## 三级迁移
 
-- 清单从旧 Api 4 消息插件迁移为 `whale-plugin/1` 三级 `wasm-restricted`，只保留 `chat.pre_reply@1` gate。
+- 清单使用 `whale-plugin/1` 三级 `wasm-restricted`，只保留 `chat.pre_reply@1` gate。
 - 未声明 `compat`，Wasm 输入是新信封 `{capability,input,settings,state}`，导入模块名固定为 `whale_plugin`。
 - `src/reference.js` 是可审查的同逻辑参考实现；`src/wasm.js` 用 Node 手写 Wasm 字节，`build.js` 生成 `plugin.wasm`。
 - 打包只包含 `plugin.json` 与 `plugin.wasm`，不包含 README、源码或测试。

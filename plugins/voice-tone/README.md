@@ -125,4 +125,4 @@ node --test plugins/voice-tone/test/voice-tone-wasm.test.js
 - before_send 显式语音、5 套预设、非显式/禁用/已有标签不变。
 - 引号、反斜杠、换行转义、中文和 JSON-safe 输出。
 
-历史 Api 4 源码保留在 `legacy/`，只供对照，不进入安装包。
+归档源码保留在 `legacy/`，只供对照，不进入安装包。

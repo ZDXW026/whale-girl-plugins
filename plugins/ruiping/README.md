@@ -8,7 +8,7 @@
   - `tool.run@1`：`tool` / `manual`
 - 调用（最小集）：`search.query@1`、`model.complete@1`
 - 最低客户端：鲸鲸 4.3.0
-- 版本：2.0.2（旧 Api 4 的 1.1.0 迁移；2.0.1 修跨进程搜索缓存；2.0.2 移除仅供测试的 `__test` 调试导出）
+- 版本：2.0.2（当前协议功能适配；2.0.1 修跨进程搜索缓存；2.0.2 移除仅供测试的 `__test` 调试导出）
 
 ## 行为
 
@@ -17,9 +17,9 @@
 3. **生成**：优先复用同一消息的搜索缓存，否则重新检索；资料不足或数字无法核对时返回固定说明；模型/检索故障返回空文本（见差异 4）。
 4. **手动工具**：卡片「设置 → 运行一次」输入事件或 JSON，返回完整诊断 JSON（含证据/候选/耗时）。
 
-## 与旧 Api 4 逐条差异
+## 当前实现与适配边界
 
-1. **入口/权限**：旧 `Api 4` + `Hooks` + `Permissions: system.full` 改为 `whale-plugin/1`、`level: 4`、`node-full`；启用必须确认完整系统权限。旧 `Hooks: chat.search/chat.pre_reply/chat.generate/tool.run` 改名为 `chat.search@1`/`chat.pre_reply@1`/`chat.generate@1`/`tool.run@1`。
+1. **入口/权限**：清单为 `whale-plugin/1`、`level: 4`、`node-full`；启用必须确认完整系统权限。当前扩展点为 `chat.search@1`/`chat.pre_reply@1`/`chat.generate@1`/`tool.run@1`。
 2. **`chat.pre_reply` → gate**：旧实现返回 `{}` 或 `{action:'wake'}`；新协议 `gate` 允许 `pass`/`skip`/`wake`。本插件命中关键词且 `wake=true` 时 `wake`，其余 `pass`；不再有“交回宿主”的隐式空对象。
 3. **搜索输出字段缩减**：旧 `whale.search` 返回 `provider`、`attempts`、`dateFilter`、`requested`，新 `search.query@1`/`chat.search.output@1` 只有 `{text,items{title,url,snippet,publishedAt,fetchedAt},status}`；**渠道/尝试/日期过滤/请求回显已删除**，`showProvider` 设置不再有意义并从 settingsSchema 移除。
 4. **生成失败不能回退宿主**：旧 `chat.generate` 失败返回 `{}`，宿主继续内置生成；新 `chat.generate@1 replace` 的输出必须是 `{text}`，没有“本插件不处理”的返回。失败时本插件返回空文本，宿主按 `plugin_empty` 处理（不发送），不会静默切回宿主生成。
@@ -32,7 +32,7 @@
    - 旧 settings 里残留上述字段会被新 schema 判为非法，需在设置页重新保存（不自动迁移）；
    - 其余字段（mode/maxChars/facts/minItems/freshness/timeZone/inChat/wake/showSources/evidenceItems/searchTimeoutMs/modelMaxTokens）保留，默认值与旧版一致。
 9. **来源标注**：旧版按 `items[].provider` 标 DeepSeek/知乎；新搜索结果没有 provider，`renderChat` 不再显示渠道，知乎观点也无法自动区分。
-10. **打包内容**：ZIP 只含 `plugin.json` 与 `plugin.js`；`legacy/` 旧 Api 4 两文件仅留档，不打包。
+10. **打包内容**：ZIP 只含 `plugin.json` 与 `plugin.js`；`legacy/` 归档文件仅供追溯，不打包。
 
 ## 适配难点：只有读代码才能解决的
 

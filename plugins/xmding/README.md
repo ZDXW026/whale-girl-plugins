@@ -4,7 +4,7 @@
 - provides：`tool.run@1`（mode `tool`，scope `manual`）
 - calls：`contacts.list@1`、`message.send@1`
 - 最低宿主：`minAppVersion 4.3.0`
-- 旧 Api 4 源码在 `plugins/xmding/legacy/`，**不打包**；市场同 id 的 v4 旧条目需要由维护者在重建目录时移除（本卡未改 index）。
+- 当前源码与安装包使用 `whale-plugin/1`；`legacy/` 仅为归档，不进入包，不手改任何目录。
 
 ## 保留的 tool 契约
 
@@ -39,11 +39,8 @@
 8. **queued 语义**：旧版也强调 queued≠送达；新版连 `status` 都没有，用户可见的"查回执"功能缺失。
 9. **多行换行**：旧版默认把 `\n` 换成 VT 以绕过旧 bg_sender；新发送队列未验证。本迁移默认原样发送，保留 `keepNewline:false` 作为可选压缩单行开关（未验证）。
 
-## 适配难点：只有读代码才能解决的
+## 创作与适配参考
 
-1. **`host.call` 的真实签名与能力表不在市场文档里**：市场 `README.md`/`docs/api4.md` 只描述旧 Api 3/4，没有 whale-plugin/1 的 `host.call` 能力输入/输出。只能读宿主 `src/services/features/contacts.js:51`（`contacts.list@1` 的 `{q,type}` 与 `items` 字段）、`src/services/features/message.js:26`（`message.send@1` 必须有 `chatId/text/chatType`，返回 queued 不等于送达）、以及 `src/services/pluginProtocolRegistry.json:1119` 的 schema。绕过：按代码实际字段实现，不透传旧 `/api/*` 字段名。
-2. **provider 的函数签名与导出形状**：协议文档没写"入口文件必须 `exports.providers = { '能力@版本': async (input, {host, settings}) }`"；只有 `examples/whale-plugin-v5/tool-node/plugin.js:6` 和宿主 `unifiedPluginRuntime.js` 的 provider 调用代码能确认。文档缺 → 读示例与运行时。
-3. **`task.tick@1` 的输入结构**：文档只说"定时"，实际字段 `{scheduledAt, now, settings}` 只出现在 `src/services/pluginProtocolRegistry.json:1119`（`task.tick.input@1`），`settings` 由宿主注入。绕过：按 schema 解构 `input.settings`，不依赖旧 `ctx.state`。
-4. **`settingsSchema` 的校验边界**（本插件用到 `keepNewline`）：哪些关键字/注解允许、`title` 不能为空、注解长度限制，只能从 `validate.py:305-369` 与宿主 `capabilitySchema.js` 反推；文档没有列出。绕过：只用 `type/title/description/properties/additionalProperties` 最小集合。
-5. **打包用哪个入口文件**：`scripts/package.js:64-71` 按 `protocol.json` 的 `levels[level].runtime/entry` 选入口；文档只说"ZIP 两个文件"。绕过：运行 `node scripts/package.js plugins/xmding` 生成，`legacy/` 自动不进包。
-
+- `host.call(名称, 输入对象)` 的声明与调用见 [Node 指南](../../docs/node-plugins.md)。本插件使用 `contacts.list@1` 与 `message.send@1`；完整输入输出以根 `protocol.json` 的 calls/schemas 为准。
+- `task.tick@1`、设置 schema 和等级选择见 [作者指南](../../docs/authoring.md)，不要沿用其他调用上下文。
+- 新版本以 [适配检查](../../docs/adaptation.md) 逐项验证行为，使用 [投稿指南](../../docs/submission.md) 的单次打包自检。`queued` 只表示队列受理，不是实际送达。

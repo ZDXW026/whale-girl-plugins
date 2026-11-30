@@ -5,7 +5,7 @@
 - 扩展点：`chat.pre_reply@1`（`gate`，`scope: all`）
 - 调用：无（`calls: []`）；不联网、不读写文件、不监听端口、不调用 `/api/*`
 - 最低客户端：鲸鲸 4.3.0
-- 版本：1.2.0（旧 Api 4 的 1.0.0 与 4 级迁移版 1.1.1 的行为基线）
+- 版本：1.2.0（当前受限 Wasm 实现）
 
 ## 行为
 
@@ -26,7 +26,7 @@
 4. **源码可审查**：`src/reference.js` 保留同逻辑 JS 参考实现，`src/wasm.js` 用 Node 手写 Wasm 字节，`build.js` 生成 `plugin.wasm`；没有使用 WAT 工具链或字符串 fixture。
 5. **设置迁移**：`settingsSchema.properties.groups` 仍是可选字符串，无 `default`、无 `required`；空名单表示全部沿用宿主规则。
 6. **gate 语义**：多个 gate 提供者按 id 顺序询问，`pass` 继续，首个 `skip` 生效；本插件不返回 `wake`。Wasm 异常由宿主按 gate fail-open 处理。
-7. **打包内容**：ZIP 只含 `plugin.json` 与 `plugin.wasm`；`legacy/` 下的旧 Api 4 文件仅留档，不进入 ZIP。
+7. **打包内容**：ZIP 只含 `plugin.json` 与 `plugin.wasm`；`legacy/` 下的实现仅留档，不进入 ZIP。
 
 ## 设置示例
 
