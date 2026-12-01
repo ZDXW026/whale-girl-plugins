@@ -1,4 +1,4 @@
-"""Validate both the legacy Api catalogs and the whale-plugin/1 (index-v5) catalog.
+"""Validate whale-plugin/1 and standalone persona catalogs; legacy executable catalogs are frozen.
 Only reads package bytes and JSON; never executes plugin code.
 
 Stable CLI:
@@ -1038,8 +1038,10 @@ def _display(root, plugin_dir, manifest):
 def check_v5_entry(root, entry, registry, seen, legacy_ids, report):
     where = V5_INDEX
     check(isinstance(entry, dict), f'{where}: entry must be an object')
-    check(set(entry) <= V5_ENTRY_KEYS and V5_ENTRY_KEYS <= set(entry),
+    check(set(entry) <= V5_ENTRY_KEYS | {'DiscussionIssue'} and V5_ENTRY_KEYS <= set(entry),
           f'{where}: entry must contain manifest, manifestSha256, package and display')
+    issue = entry.get('DiscussionIssue', 0)
+    check(type(issue) is int and 0 <= issue <= 2147483647, 'invalid DiscussionIssue')
     manifest = entry['manifest']
     check_v5_manifest(manifest, registry, f'{where}/{entry.get("manifest", {}).get("id", "?")}')
     plugin_id = manifest['id']
@@ -1182,12 +1184,7 @@ def validate(root=ROOT, report=None):
     if report is not None:
         report.setdefault('entries', [])
         report['legacy'] = 0
-    for name, api in CATALOGS.items():
-        if name == 'index-v4.json' and not (root / name).exists():
-            continue
-        _catalog_entries(root, name, api, legacy_ids, seen)
-    if report is not None:
-        report['legacy'] = len(seen)
+    # 旧目录保持原样供已发布客户端使用，不再进入当前生成与校验链。
     if (root / 'index-personas.json').exists():
         _catalog_entries(root, 'index-personas.json', 1, legacy_ids, seen)
         if report is not None:

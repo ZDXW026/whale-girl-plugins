@@ -8,5 +8,8 @@ if(process.argv[2]){
  const market=path.resolve(process.argv[2]);
  assert.deepEqual(require(path.join(market,'protocol.json')).registry,b,'market protocol drift; explicitly refresh skill');
  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(market,'validate.py'),'utf8').replace(/\r\n/g,'\n')).digest('hex'),source.marketUpstream.find(x=>x.file==='validate.py').sha256,'market validator drift; refresh skill');
+ const bundledMarketValidator=fs.readFileSync(path.join(root,'scripts/lib/market-validate.py'),'utf8').replace(/\r\n/g,'\n');
+ const owningMarketValidator=fs.readFileSync(path.join(market,'validate.py'),'utf8').replace(/\r\n/g,'\n');
+ assert.equal(crypto.createHash('sha256').update(bundledMarketValidator).digest('hex'),crypto.createHash('sha256').update(owningMarketValidator).digest('hex'),'bundled market validator drift; explicitly refresh skill');
  console.log('owning market protocol/validator match');
 }

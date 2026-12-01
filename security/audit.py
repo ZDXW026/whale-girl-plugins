@@ -59,8 +59,11 @@ def safe_path(value):
     return value
 
 
-def snapshot(repo, commit, target):
+def snapshot(repo, commit, target, limits=None):
     check(REPOSITORY.fullmatch(repo) and COMMIT.fullmatch(commit), 'invalid repository or commit')
+    limits = limits if isinstance(limits, dict) else {}
+    max_package = int(limits.get('maxPackageBytes', 16 * 1024 * 1024))
+    max_manifest = int(limits.get('maxManifestBytes', 32768))
     tree = api(f'repos/{repo}/git/trees/{commit}?recursive=1')
     check(not tree.get('truncated'), 'repository tree truncated')
     total = 0
@@ -77,9 +80,9 @@ def snapshot(repo, commit, target):
         safe_path(name)
         check(item['type'] == 'blob' and item['mode'] == '100644', 'market data must be ordinary files')
         if name.startswith('packages/'):
-            limit = 16 * 1024 * 1024
+            limit = max_package
         elif manifest:
-            limit = 8192
+            limit = max_manifest
         elif display and not name.lower().endswith('.md'):
             limit = 64 * 1024
         elif display:

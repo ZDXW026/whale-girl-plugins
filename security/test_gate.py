@@ -74,6 +74,22 @@ class GateTests(unittest.TestCase):
                 archive.writestr('plugin.json', json.dumps({'Api': 1, 'Kind': 'persona'}))
             gate.reject_changed_legacy_packages(root, [('packages/' + package.name, 'added')])
 
+    def test_frozen_legacy_catalogs_cannot_be_modified_or_removed(self):
+        with _tmp() as directory:
+            root = Path(directory) / 'candidate'
+            base = Path(directory) / 'base'
+            root.mkdir()
+            base.mkdir()
+            for name in ('index.json', 'index-v2.json', 'index-v3.json', 'index-v4.json'):
+                (root / name).write_text('[]', encoding='utf-8')
+                (base / name).write_text('[]', encoding='utf-8')
+            gate.reject_changed_frozen_catalogs(root, base, [('index.json', 'modified')])
+            (root / 'index-v3.json').write_text('[1]', encoding='utf-8')
+            with self.assertRaisesRegex(gate.GateError, 'legacy catalog is frozen'):
+                gate.reject_changed_frozen_catalogs(root, base, [('index-v3.json', 'modified')])
+            with self.assertRaisesRegex(gate.GateError, 'legacy catalog is frozen'):
+                gate.reject_changed_frozen_catalogs(root, base, [('index-v4.json', 'removed')])
+
 
     def test_submission_scope_only_allows_plugin_data(self):
         self.assertEqual(gate.classify([('packages/a-1.0.0.zip', 'added')]), 'submission')
@@ -595,7 +611,7 @@ class V5DerivationTests(unittest.TestCase):
             original = work / 'original'
             original.mkdir()
             self.candidate(original)
-            def snapshot(repo, ref, target):
+            def snapshot(repo, ref, target, limits=None):
                 import shutil
                 shutil.copytree(original, target, dirs_exist_ok=True)
                 for name in ('index.json', 'index-v2.json', 'index-v3.json', 'index-v4.json', 'index-personas.json'):
@@ -619,7 +635,7 @@ class V5DerivationTests(unittest.TestCase):
         with _tmp() as work:
             changed = work / 'changed.json'
             changed.write_text(json.dumps([{'filename': 'security/gate.py', 'status': 'modified'}]), encoding='utf-8')
-            def snapshot(repo, ref, target):
+            def snapshot(repo, ref, target, limits=None):
                 self.candidate(target)
                 for name in ('index.json', 'index-v2.json', 'index-v3.json', 'index-v4.json', 'index-personas.json'):
                     (target / name).write_text('[]', encoding='utf-8')
@@ -637,7 +653,7 @@ class V5DerivationTests(unittest.TestCase):
 
     def test_gate_fails_closed_when_derivation_yields_no_entries(self):
         calls = []
-        def fake_snapshot(repo, ref, target):
+        def fake_snapshot(repo, ref, target, limits=None):
             calls.append(('snapshot', repo))
             if target.name == 'candidate':
                 (target / 'plugins').mkdir(exist_ok=True)
@@ -668,6 +684,22 @@ class V5DerivationTests(unittest.TestCase):
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_snapshot_uses_protocol_limits_for_manifest_size(self):
+        import audit
+        tree = {'tree': [
+            {'path': 'plugins/sample/plugin.json', 'type': 'blob', 'mode': '100644', 'size': 9000},
+        ]}
+        with _tmp() as target, patch.object(audit, 'api', return_value=tree), \
+                patch.object(audit, 'fetch', return_value=b'{}'):
+            gate.snapshot('o/r', 'a' * 40, target,
+                          limits={'maxPackageBytes': 32768, 'maxManifestBytes': 32768})
+            self.assertTrue((target / 'plugins/sample/plugin.json').is_file())
+        with _tmp() as target, patch.object(audit, 'api', return_value=tree), \
+                patch.object(audit, 'fetch', return_value=b'{}'):
+            with self.assertRaisesRegex(ValueError, 'candidate file too large'):
+                gate.snapshot('o/r', 'a' * 40, target,
+                              limits={'maxPackageBytes': 32768, 'maxManifestBytes': 8192})
+
     def test_snapshot_downloads_display_files_and_never_candidate_index_v5(self):
         import audit
         tree = {'tree': [

@@ -33,6 +33,7 @@ sys.path.insert(0, str(TRUSTED / 'security'))
 from audit import COMMIT, REPOSITORY, api, fetch, json_data, referenced_packages, safe_path, snapshot  # noqa: E402
 
 CATALOG = 'index-v5.json'
+FROZEN_CATALOGS = {'index.json', 'index-v2.json', 'index-v3.json', 'index-v4.json'}
 PACKAGE_NAME = re.compile(r'([a-z][a-z0-9-]{0,47})-(\d+\.\d+\.\d+(?:\.\d+)?)\.zip', re.ASCII)
 PACKAGE_PATH = re.compile(r'packages/([a-z][a-z0-9-]{0,47})-(\d+\.\d+\.\d+(?:\.\d+)?)\.zip', re.ASCII)
 ALLOWED_DATA = re.compile(r'(plugins/[a-z][a-z0-9-]{0,47}/|packages/|provenance/|discussion-issues\.json$|index-v5\.json$)', re.ASCII)
@@ -200,6 +201,18 @@ def classify(paths, root=None):
     return 'submission' if data else 'maintenance'
 
 
+def reject_changed_frozen_catalogs(root, base, paths):
+    """Legacy catalogs are kept for old clients and must stay byte-for-byte frozen."""
+    for path, status in paths or []:
+        if path not in FROZEN_CATALOGS:
+            continue
+        current = root / path
+        previous = base / path if base is not None else None
+        if (status == 'removed' or previous is None or not previous.is_file()
+                or not current.is_file() or current.read_bytes() != previous.read_bytes()):
+            raise GateError('frozen_catalog_changed', 'legacy catalog is frozen: ' + path)
+
+
 def base_entries(root):
     if not (root / CATALOG).exists():
         return {}
@@ -241,13 +254,16 @@ def immutable(candidate_entries, base_root, root=None):
                     raise GateError('version_rollback', 'version rollback is forbidden')
 
 
-def verify_package(root, entry):
+def verify_package(root, entry, limits=None):
+    limits = limits if isinstance(limits, dict) else {}
+    max_package = int(limits.get('maxPackageBytes', 16 * 1024 * 1024))
+    max_manifest = int(limits.get('maxManifestBytes', 32768))
     name = entry.get('package')
     check(isinstance(name, str) and PACKAGE_PATH.fullmatch(name), 'invalid_entry', 'invalid package path')
     file = root / name
     check(file.is_file() and not file.is_symlink(), 'invalid_package', 'package must be an ordinary file')
     data = file.read_bytes()
-    check(len(data) <= 16 * 1024 * 1024, 'package_too_large', 'package exceeds 16 MiB')
+    check(len(data) <= max_package, 'package_too_large', 'package exceeds protocol limit')
     check(len(data) == entry.get('packageBytes'), 'package_size_mismatch', 'package size differs from catalog')
     check(hashlib.sha256(data).hexdigest() == entry.get('sha256'), 'package_hash_mismatch',
           'package sha256 differs from catalog')
@@ -261,7 +277,7 @@ def verify_package(root, entry):
             check(not item.flag_bits & 1, 'encrypted_zip_entry', 'encrypted ZIP entries are forbidden')
             check((item.external_attr >> 16) & 0o170000 != 0o120000, 'symlink_zip_entry', 'symlink entries are forbidden')
         manifest = package.read('plugin.json')
-        check(len(manifest) <= 32768, 'manifest_too_large', 'manifest exceeds protocol limit')
+        check(len(manifest) <= max_manifest, 'manifest_too_large', 'manifest exceeds protocol limit')
         check(hashlib.sha256(manifest).hexdigest() == entry.get('manifestSha256'),
               'manifest_hash_mismatch', 'manifest sha256 differs from catalog')
     return data
@@ -270,6 +286,7 @@ def verify_package(root, entry):
 def verify_entries(root, data, policy_data):
     entries = []
     levels = policy_data['levels']
+    limits = policy_data.get('limits') if isinstance(policy_data.get('limits'), dict) else {}
     ids = set()
     for entry in data['entries']:
         check(isinstance(entry, dict), 'invalid_entry', 'invalid entry')
@@ -281,7 +298,7 @@ def verify_entries(root, data, policy_data):
               'entry file does not match protocol level')
         check(entry.get('id') not in ids, 'duplicate_id', 'duplicate plugin id')
         ids.add(entry.get('id'))
-        verify_package(root, entry)
+        verify_package(root, entry, limits)
         entries.append({'id': entry['id'], 'version': entry['version'], 'level': level,
                         'runtime': entry['runtime'], 'entry': entry['entry'],
                         'package': entry['package'], 'sha256': entry['sha256'],
@@ -360,15 +377,14 @@ def main():
         with temp_root() as directory:
             root = Path(directory) / 'candidate'
             root.mkdir()
-            # P0-1：快照同时抓 plugins/ 下的 README/market.json/图片；index-v5 由可信脚本派生。
-            snapshot(args.repo, args.ref, root)
             base = None
             if args.base and args.base != '0' * 40:
                 base = Path(directory) / 'base'
                 base.mkdir()
-                snapshot(base_repo, args.base, base)
                 # P0-3：先取可信 protocol，再让 validator/index 生成看到它。
                 protocol_data = trusted_protocol(base_repo, args.base)
+                snapshot(args.repo, args.ref, root, limits=protocol_data.get('limits'))
+                snapshot(base_repo, args.base, base, limits=protocol_data.get('limits'))
                 for target in (root, base):
                     (target / 'protocol.json').write_text(
                         json.dumps({'registry': protocol_data}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
@@ -377,10 +393,12 @@ def main():
                 check(args.changed_files is not None, 'maintenance_without_base',
                       'review requires a base commit or an explicit changed-file list')
                 protocol_data = trusted_protocol(base_repo, args.ref)
+                snapshot(args.repo, args.ref, root, limits=protocol_data.get('limits'))
                 (root / 'protocol.json').write_text(
                     json.dumps({'registry': protocol_data}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
                 paths = read_changed_files(args.changed_files)
             mode = classify(paths, root)
+            reject_changed_frozen_catalogs(root, base, paths)
             report['mode'] = mode
             # 快照没有 Git 元数据，所有模式都必须从可信脚本派生目录。
             generate_index(root)

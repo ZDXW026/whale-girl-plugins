@@ -8,7 +8,7 @@
     "copiedAt": "2026-12-01",
     "commitNote": "Synced to host main 73188ef (4.3.0 dev): registry includes agentTools/agent.tool@1 and current settingsSchema constraints; fixed-image verification remains pinned to the prior security evidence."
   },
-  "marketCommit": "5e7057a4f09bb8db5f2dfbdf479b6ae01eed7263",
+  "marketCommit": "817c9a450fe2566667bb5dc8cb2bea9e85a5fab7",
   "upstream": [
     {
       "source": "scripts/plugin-cli.js",
@@ -123,14 +123,14 @@
     "scripts/author.js": "f0fae3eb45152a0dc3a9db3b29bddd1846b757dcc1515658bc12e2f97f64b5af",
     "scripts/install.py": "b487d3d8e29ab9320925e902e7eb9949a95836234e715d6e91f23178ab2da6f3",
     "scripts/lib/host-cli.js": "817e641a0752a89c40580aa6e48cab64ac86117180969551afd1eb97eb29d7a2",
-    "scripts/lib/market-validate.py": "462db755b798230bacee56f74a7e73cf4d2ff61411098515b83995b14b7494e0",
+    "scripts/lib/market-validate.py": "cc112c14faad397d0aba5676e09c6c060bf80b0105518177662749392f96b8a1",
     "scripts/lib/pluginProtocol.js": "38fef2dd64704967717927326bbf4c06a7fedbc781eca6f88049c7d45f2d4eb5",
     "scripts/lib/pluginProtocolRegistry.json": "c1ddda26125e15cae2471384d6d2ad6795c71bfc434fffc27706cfd15338cb17",
     "scripts/lib/protocol.json": "b7314185e5e23fb304ff1d33bf7bc434236f002d6d7d75bd7b293f97ae5c7568",
     "scripts/lib/unifiedWasm.js": "e260492054462a4ebad784a52c639af2b7b10fdcb315547ff20e9a7336cf044a",
     "scripts/market-check.py": "5d0732a841b205522d5b160efe41ef32dd45275eadffe80f705f24cf0aec788c",
     "scripts/select-level.js": "96407533dbf38aca84a5ecef91c4d8d09a17b75eaa5574519756cce061b77dc9",
-    "scripts/verify-sources.js": "6a019903c16ad3c5f55139766992c65ba08853074a79f5ded9a332b0c3ba9d04",
+    "scripts/verify-sources.js": "fd741a9bf544bf175a2aadfa395ef3a953694e2f74d5cda6453d66c2f4edcdcc",
     "SKILL.md": "a3e9dc88fdf710826572b482dd431d2b7a3a763cfc76ad0e32c48f920f7d1dd4",
     "verification.json": "3efe676fbbfaae470ef0f0ab43d3a551f84d3adb8e39c63df87370eaa35114c7",
     "assets/templates/agent-tool/build.js": "b3c9cba1e942c1078cc0ee0f9d0490d19ee66d508699e13958cbc236bb18ee13",
