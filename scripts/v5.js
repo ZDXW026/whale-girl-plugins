@@ -230,12 +230,19 @@ function entryFor(root, directory) {
 function collectV5(root = ROOT) {
   const plugins = path.join(root, 'plugins');
   const entries = [];
+  const mappingFile = path.join(root, 'discussion-issues.json');
+  const discussions = fs.existsSync(mappingFile) ? readJsonStrict(mappingFile) : {};
+  if (!asObject(discussions) || Object.entries(discussions).some(([id, number]) =>
+    !ID.test(id) || !Number.isInteger(number) || number <= 0 || number > 2147483647)
+    || new Set(Object.values(discussions)).size !== Object.keys(discussions).length)
+    throw new Error('discussion-issues.json 需要为每个插件指定不同的正整数 Issue 编号');
   if (!fs.existsSync(plugins)) return entries;
   for (const name of fs.readdirSync(plugins).sort()) {
     const directory = path.join(plugins, name);
     if (!fs.statSync(directory).isDirectory()) continue;
     const entry = entryFor(root, directory);
-    if (entry) entries.push(entry);
+    if (entry) entries.push({ ...entry,
+      ...(Object.hasOwn(discussions, entry.manifest.id) ? { DiscussionIssue: discussions[entry.manifest.id] } : {}) });
   }
   entries.sort((left, right) => left.manifest.id.localeCompare(right.manifest.id)
     || compareVersions(left.manifest.version, right.manifest.version));

@@ -62,6 +62,19 @@ def entry_for(file, manifest, level=4, entry='plugin.js'):
 
 
 class GateTests(unittest.TestCase):
+    def test_changed_legacy_package_is_rejected_but_frozen_archive_is_ignored(self):
+        with _tmp() as root:
+            package, _ = make_package(root)
+            with ZipFile(package, 'w') as archive:
+                archive.writestr('plugin.json', json.dumps({'Api': 3, 'Id': 'sample'}))
+            gate.reject_changed_legacy_packages(root, [])
+            with self.assertRaisesRegex(gate.GateError, 'legacy executable packages are frozen'):
+                gate.reject_changed_legacy_packages(root, [('packages/' + package.name, 'added')])
+            with ZipFile(package, 'w') as archive:
+                archive.writestr('plugin.json', json.dumps({'Api': 1, 'Kind': 'persona'}))
+            gate.reject_changed_legacy_packages(root, [('packages/' + package.name, 'added')])
+
+
     def test_submission_scope_only_allows_plugin_data(self):
         self.assertEqual(gate.classify([('packages/a-1.0.0.zip', 'added')]), 'submission')
         with self.assertRaisesRegex(gate.GateError, 'outside submission scope'):

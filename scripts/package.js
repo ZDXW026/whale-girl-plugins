@@ -10,11 +10,8 @@
  * 手搓 ZIP 又容易多一层目录、把 .git 打进去。这个脚本按市场规则生成「根目录只有清单和入口」的包，
  * 顺便算好 SHA-256 打出来（目录条目由 CI 生成，这里的值用于核对）。
  *
- * 两种协议：
- *   - Api 1-4（旧）：入口是 plugin.wasm / plugin.js；
- *   - whale-plugin/1（v5）：入口由 protocol.json 的 level 决定
- *     （0 级 theme.json，1-3 级 plugin.wasm，4 级 plugin.js）。
- *   两种都只放「清单 + 入口」两个文件，README/market.json 等展示文件不进包。
+ * 只生成 whale-plugin/1：入口由 protocol.json 的 level 决定。
+ * 历史 Api 1–4 包只保留下载，不再重建。
  *
  * 只做 store（不压缩）：文件都很小，确定性比压缩率重要，同一份源码永远打出一模一样的字节。
  */
@@ -111,24 +108,8 @@ function main(argv) {
     }
     return packV5(dir, manifest);
   }
-  for (const key of ['Id', 'Version']) {
-    if (!manifest[key]) {
-      console.error('plugin.json 缺少 ' + key);
-      return 1;
-    }
-  }
-  const payload = manifest.Api === 4 ? 'plugin.js' : 'plugin.wasm';
-  const wasmFile = path.join(dir, payload);
-  if (!fs.existsSync(wasmFile)) {
-    console.error('缺少 ' + payload + '：先完成插件构建');
-    return 1;
-  }
-
-  const bytes = zipStore([
-    { name: 'plugin.json', data: fs.readFileSync(manifestFile) },
-    { name: payload, data: fs.readFileSync(wasmFile) },
-  ]);
-  return emit(`${manifest.Id}-${manifest.Version}.zip`, bytes);
+  console.error('仅支持生成 whale-plugin/1 新协议包；历史旧包保持原样');
+  return 1;
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
