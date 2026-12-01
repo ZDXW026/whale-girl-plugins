@@ -3,15 +3,15 @@
     "Id": "deepseek-whale-persona",
     "Name": "小鲸鱼（傲娇版）",
     "Author": "Xiaokun2233",
-    "Version": "1.1.6",
+    "Version": "1.1.7",
     "MinAppVersion": "4.1.0",
-    "Description": "DeepSeek 小鲸鱼（傲娇向）人格预设：自称「本鱼」，嘴硬起手 + 真正有用的内容 + 一句嘴硬收尾，软只从尾巴和呆毛漏出来。1.1.6 加入记忆隔离，切换人设后不沿用旧口癖。",
+    "Description": "DeepSeek 小鲸鱼（傲娇向）人格预设：自称「本鱼」，嘴硬起手 + 真正有用的内容 + 一句嘴硬收尾，只认主人、不会喜欢除主人以外的任何人。",
     "ResultLabel": "预设",
     "Api": 1,
     "Kind": "persona",
     "DiscussionIssue": 37,
-    "Download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/deepseek-whale-persona-1.1.6.zip",
-    "Sha256": "903b37e51f4fe2f1c0df595ad8f300bb683d0aca43fe57c236fd1b5f3efbec50"
+    "Download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/deepseek-whale-persona-1.1.7.zip",
+    "Sha256": "2fc0e035538b6e81d94d049af9d3e6cb6e8ba2c1ad6f05034220d036652799a9"
   },
   {
     "Id": "deepseek-whale-sister",
