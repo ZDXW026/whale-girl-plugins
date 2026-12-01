@@ -1,4 +1,4 @@
-# CodeBuddy CLI 直连（codebuddy-cli-model）2.0.2
+# CodeBuddy CLI 直连（codebuddy-cli-model）2.0.3
 
 - 等级：**4 级 · Node.js（node-full）**
 - 扩展点：`chat.generate@1`（replace / all）

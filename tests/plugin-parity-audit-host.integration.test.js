@@ -1,6 +1,6 @@
 'use strict';
 
-// 迁移诊断基线：通过表示已复现差异，不表示已修复或已达到功能等价。
+// 前五项是恢复行为验收；最后一项仍记录尚待修复的后台任务生命周期差异。
 // WHALE_HOST_ROOT=<宿主源码目录> node tests/plugin-parity-audit-host.integration.test.js
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -61,36 +61,36 @@ function makeBot(t, capabilities) {
   t.after(() => store.close());
   const llm = { isMock: false, model: 'audit-model', reload() {}, describe() { return {}; },
     complete: async () => '宿主正常回复', stream: async function* () { yield '宿主正常回复'; } };
-  const bot = new Bot({ config, store, llm, logger: null, mockChunkDelayMs: 0 });
+  const bot = new Bot({ config, store, llm, logger: { error: value => t.diagnostic(value), info() {}, warn() {}, debug() {} }, mockChunkDelayMs: 0 });
   bot.rng = () => 0;
   bot.capabilities = capabilities;
   return bot;
 }
 
-diagnostic('差异：锐评普通消息从旧版交回宿主变为新版空文本', async t => {
+diagnostic('恢复：锐评普通消息继续宿主原生生成', async t => {
   const legacy = require('../plugins/ruiping/legacy/plugin.js');
   const current = require('../plugins/ruiping/plugin.js');
   for (const settings of [{}, { inChat: false }]) {
     const msg = message('你好呀');
     assert.deepEqual(await legacy.hooks['chat.generate']({ message: msg, settings }), {});
-    assert.deepEqual(await current.providers['chat.generate@1']({ message: msg }, { settings }), { text: '' });
+    assert.deepEqual(await current.providers['chat.generate@1']({ message: msg }, { settings }), { action: 'pass' });
   }
   const { runtime, flow } = install(t, 'ruiping');
   assert.ok(flow);
   const cap = dispatcher(runtime);
   let builtinCalls = 0;
   cap.define('chat.generate@1', { builtin: async () => { builtinCalls++; return { text: '宿主正常回复' }; } });
-  assert.deepEqual(await cap.invoke('chat.generate@1', { message: message('你好呀'), system: '', turns: [] }), { text: '' });
-  assert.equal(builtinCalls, 0, 'replace 返回空文本也不调用 builtin');
+  assert.deepEqual(await cap.invoke('chat.generate@1', { message: message('你好呀'), system: '', turns: [] }), { text: '宿主正常回复' });
+  assert.equal(builtinCalls, 1);
   const bot = makeBot(t, { hasProviders: name => name === 'chat.generate@1',
     providers: name => name === 'chat.generate@1' ? [flow] : [],
     invoke: (...args) => cap.invoke(...args) });
   const result = await bot.handle(message('今天过得怎么样'));
-  assert.equal(result.action, 'ignore');
-  assert.equal(result.reason, 'plugin_empty');
+  assert.equal(result.action, 'reply', JSON.stringify(result));
+  assert.equal(result.reply, '宿主正常回复');
 });
 
-diagnostic('差异：锐评未命中时也替换普通搜索，旧版则交回宿主', async t => {
+diagnostic('恢复：锐评未命中时继续原生搜索', async t => {
   const legacy = require('../plugins/ruiping/legacy/plugin.js');
   assert.deepEqual(await legacy.hooks['chat.search']({ message: message('你好呀'), settings: {} }), {});
   const { runtime } = install(t, 'ruiping');
@@ -98,20 +98,21 @@ diagnostic('差异：锐评未命中时也替换普通搜索，旧版则交回�
   let builtinCalls = 0;
   cap.define('chat.search@1', { builtin: async () => { builtinCalls++; return { text: '原搜索', status: 'ok', items: [] }; } });
   const result = await cap.invoke('chat.search@1', { message: message('你好呀') });
-  assert.equal(result.text, '');
-  assert.equal(builtinCalls, 0);
+  assert.equal(result.text, '原搜索');
+  assert.equal(builtinCalls, 1);
 });
 
-diagnostic('差异：两个生成 replace 同时启用会抛独占冲突', async t => {
+diagnostic('恢复：多个生成路由依次放行，原生生成只调用一次', async t => {
   const { runtime, flow } = install(t, 'ruiping');
   const competing = { ...flow, id: 'audit-second-generator' };
-  const cap = dispatcher({ installed: () => [flow, competing], invoke: () => assert.fail('冲突时不应启动 worker') });
-  cap.define('chat.generate@1', { builtin: async () => ({ text: '原回复' }) });
-  await assert.rejects(cap.invoke('chat.generate@1', { message: message('你好呀'), system: '', turns: [] }),
-    { code: 'capability_owner_conflict' });
+  const cap = dispatcher({ installed: () => [flow, competing], invoke: (p, ...args) => runtime.invoke(flow, ...args) });
+  let calls = 0;
+  cap.define('chat.generate@1', { builtin: async () => { calls++; return { text: '原回复' }; } });
+  assert.deepEqual(await cap.invoke('chat.generate@1', { message: message('你好呀'), system: '', turns: [] }), { text: '原回复' });
+  assert.equal(calls, 1);
 });
 
-diagnostic('差异：搜索接受 freshness，但没有将其传给实际搜索器', async () => {
+diagnostic('恢复：搜索将 freshness 传给实际搜索器', async () => {
   const core = require(path.join(HOST, 'src/services/features/core'));
   const calls = [];
   const handlers = core.create({ config: { websearch: {}, paths: {} } }, { search: async input => {
@@ -119,12 +120,11 @@ diagnostic('差异：搜索接受 freshness，但没有将其传给实际搜索�
   } });
   await handlers['search.query@1']({ query: '固定审计关键词', freshness: 'today' }, null, {});
   await handlers['search.query@1']({ query: '固定审计关键词', freshness: 'year' }, null, {});
-  const normalize = value => ({ ...value, now: null });
-  assert.deepEqual(normalize(calls[0]), normalize(calls[1]));
-  assert.equal(Object.hasOwn(calls[0], 'freshness'), false);
+  assert.equal(calls[0].freshness, 'today');
+  assert.equal(calls[1].freshness, 'year');
 });
 
-diagnostic('差异：Bot 生成输入丢失协议已允许的消息身份字段', async t => {
+diagnostic('恢复：Bot 生成输入保留协议允许的消息身份字段', async t => {
   let observed;
   const bot = makeBot(t, {
     hasProviders: name => name === 'chat.generate@1',
@@ -134,7 +134,7 @@ diagnostic('差异：Bot 生成输入丢失协议已允许的消息身份字段'
   const result = await bot.handle(message('今天过得怎么样'));
   assert.equal(result.action, 'reply');
   for (const key of ['senderName', 'atMe', 'replyToBot', 'msgId', 'chatTitle']) {
-    assert.equal(Object.hasOwn(observed, key), false, key);
+    assert.equal(observed[key], message('')[key], key);
   }
 });
 
@@ -157,3 +157,21 @@ diagnostic('差异：Windows 成功调用结束会终止 detached 后台子进�
   assert.equal(fs.existsSync(path.join(dataDir, 'plugins/audit-worker/data/completed')), false,
     '成功返回后渲染子进程仍被 taskkill /T 终止');
 }, { skip: !HOST || process.platform !== 'win32' });
+
+
+diagnostic('恢复：受管后台任务在真实 worker 返回后完成，重复请求不重启', async t => {
+  const manifest = Buffer.from(JSON.stringify({format:'whale-plugin/1',level:4,id:'audit-managed',name:'受管任务验收',description:'合成后台任务',author:'audit',version:'1.0.0',minAppVersion:'4.3.0',entry:'plugin.js',runtime:'node-full',calls:['process.start@1','process.status@1','process.cancel@1'],provides:{'tool.run@1':{mode:'tool',scope:'manual'}}}));
+  const entry = Buffer.from("exports.providers={'tool.run@1':(_i,c)=>c.host.call('process.start@1',{requestKey:'render-once',command:process.execPath,args:['-e',\"setTimeout(()=>require('node:fs').writeFileSync('completed','yes'),300)\"],timeoutMs:5000})};");
+  const {runtime, flow, dataDir} = install(t,'audit-managed',{manifest,entry});
+  assert.ok(flow);
+  const cap=dispatcher(runtime);
+  const {create}=require(path.join(HOST,'src/services/features/processes'));
+  for(const [name,handler] of Object.entries(create({plugins:runtime}))) cap.defineHost(name,handler);
+  runtime.hostCall=(name,input,plugin,options)=>cap.invokeHost(name,input,{plugin,...options});
+  const task=await runtime.invoke(flow,'tool.run@1',{},{});
+  await delay(800);
+  assert.equal(fs.readFileSync(path.join(dataDir,'plugins/audit-managed/data/completed'),'utf8'),'yes');
+  assert.equal(runtime.processes.status(task,flow).status,'completed');
+  const replay=await runtime.invoke(flow,'tool.run@1',{},{});
+  assert.equal(replay.taskId,task.taskId);
+});

@@ -1,4 +1,4 @@
-# 随手记（notes）2.0.2
+# 随手记（notes）2.0.4
 
 - 等级：**4 级 · Node.js（node-full）**
 - 扩展点：`chat.generate@1`（replace / all）

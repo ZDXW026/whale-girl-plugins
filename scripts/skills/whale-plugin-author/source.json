@@ -2,11 +2,11 @@
   "version": "1.0.0",
   "host": {
     "repo": "https://github.com/Banan1cee/whale_girl",
-    "commit": "73188ef67c45cdd27a45386b64962c0747bd3730",
+    "commit": "6bf0fe562b195af4494ad703c1d3a3a2d101ccc4",
     "path": "src/services/pluginProtocolRegistry.json",
-    "sha256": "a119d4774e3d62816261e21456c2b5eb8427659fe49cb4c7464a56dafd2e16bc",
-    "copiedAt": "2026-12-01",
-    "commitNote": "Synced to host main 73188ef (4.3.0 dev): registry includes agentTools/agent.tool@1 and current settingsSchema constraints; fixed-image verification remains pinned to the prior security evidence."
+    "sha256": "5fb6adee8bf43e4fe105a870f0819be36187c7843fcb0dd4e9bca59f80c399cd",
+    "copiedAt": "2026-12-02",
+    "commitNote": "同步 4.3.0 插件恢复接口：route/pass、受管进程、消息回执与受管转发、本轮语音、care 上下文及完整人设投影。"
   },
   "marketCommit": "817c9a450fe2566667bb5dc8cb2bea9e85a5fab7",
   "upstream": [
@@ -18,7 +18,7 @@
     {
       "source": "src/services/pluginProtocol.js",
       "file": "scripts/lib/pluginProtocol.js",
-      "sha256": "9a63282632229d6655f8d66532973fceff4141c3cd3995c09e63d517e0c88085"
+      "sha256": "bda1ac320b29ae7d7cd0df0339b4ba10521332cb1630cfce7dae10e376fe63fb"
     },
     {
       "source": "src/services/unifiedWasm.js",
@@ -28,7 +28,7 @@
     {
       "source": "src/services/pluginProtocolRegistry.json",
       "file": "scripts/lib/pluginProtocolRegistry.json",
-      "sha256": "8dc311c71f338ec9cd63a87805e82bc670000c66e14709ec715856d9d3a8a819"
+      "sha256": "5fb6adee8bf43e4fe105a870f0819be36187c7843fcb0dd4e9bca59f80c399cd"
     },
     {
       "source": "docs/插件协议.md",
@@ -51,11 +51,11 @@
   "marketUpstream": [
     {
       "file": "validate.py",
-      "sha256": "b0b50793a02b94f5b9da17cc27d1686dafaba2f23dfa19e851e2d890ba65faac"
+      "sha256": "d5146c19574e4c9bc37f1a7528599937c56cf9f1de9e517f0eededafc04bf720"
     },
     {
       "file": "protocol.json",
-      "sha256": "b79395a8617088afe69c29fa559306c920583b0feb1295b76108bedcd579ce9f"
+      "sha256": "3ca51645687e8401426355eedd4ef703a0257d3d76171aadd89fb1989bc7350d"
     },
     {
       "file": "docs/submission.md",
@@ -71,11 +71,11 @@
     },
     {
       "file": ".github/workflows/index.yml",
-      "sha256": "480e183c8d9c7e999263148a7ad89ada48659e855e73e328419cad08487aba65"
+      "sha256": "739c76e9c093265ca36124108ddeda1f4fb4f4288303da1ec21d66281d0b6e86"
     },
     {
       "file": ".github/workflows/validate.yml",
-      "sha256": "6fa598163f14d06813a69599cfe86a53cae4333be585131e158f4774f3806815"
+      "sha256": "941c2a07df57b14f3e378487d511c492548c6b50576886e8a002451d02434ae5"
     }
   ],
   "contentHashes": {
@@ -116,17 +116,17 @@
     "assets/templates/scheduled-task/plugin.json": "d812b6af0d9596a17d8d421ac8f9a339d49729883cdf3ca2f9139e53510d51ff",
     "assets/templates/scheduled-task/test.js": "2daa4d74c3c49a32ecb54cebaecdc4ca52fae2a7092853d4d4d8b3258d8444ed",
     "LICENSE": "7859fd3e0031dae28e146820427050c1976843048b4f43c7cb6ee0b241c8791c",
-    "protocol.json": "b7314185e5e23fb304ff1d33bf7bc434236f002d6d7d75bd7b293f97ae5c7568",
+    "protocol.json": "3ca51645687e8401426355eedd4ef703a0257d3d76171aadd89fb1989bc7350d",
     "references/market.md": "17d23969123b51867c30cfb5f913719b3bfdb08bb06d3491c916c3d01dc56062",
     "references/protocol.md": "e12f815a1ef268e758c2bd823a097613895ab222b08ce9b6b70d92b8e9ee7f8c",
     "references/workflow.md": "ab71cc3c56d540db0fc45f8ace449e940f9a5f48b0ddc539f16d96ab0c0b071d",
     "scripts/author.js": "f0fae3eb45152a0dc3a9db3b29bddd1846b757dcc1515658bc12e2f97f64b5af",
     "scripts/install.py": "9a273375ef6b448f4c985096645bc3b3074910de4f024d3cd587fe90ecfef0ee",
-    "scripts/lib/host-cli.js": "817e641a0752a89c40580aa6e48cab64ac86117180969551afd1eb97eb29d7a2",
-    "scripts/lib/market-validate.py": "b0b50793a02b94f5b9da17cc27d1686dafaba2f23dfa19e851e2d890ba65faac",
-    "scripts/lib/pluginProtocol.js": "38fef2dd64704967717927326bbf4c06a7fedbc781eca6f88049c7d45f2d4eb5",
-    "scripts/lib/pluginProtocolRegistry.json": "c1ddda26125e15cae2471384d6d2ad6795c71bfc434fffc27706cfd15338cb17",
-    "scripts/lib/protocol.json": "b7314185e5e23fb304ff1d33bf7bc434236f002d6d7d75bd7b293f97ae5c7568",
+    "scripts/lib/host-cli.js": "dc4c7d214a30959811fabc89e059de3dcbd1cfa270aebb275563220892e8a789",
+    "scripts/lib/market-validate.py": "4557824b186844c6d0b0b7dd7262c841631266f3ee8239fd8cf935f247c2e0a3",
+    "scripts/lib/pluginProtocol.js": "bda1ac320b29ae7d7cd0df0339b4ba10521332cb1630cfce7dae10e376fe63fb",
+    "scripts/lib/pluginProtocolRegistry.json": "5fb6adee8bf43e4fe105a870f0819be36187c7843fcb0dd4e9bca59f80c399cd",
+    "scripts/lib/protocol.json": "3ca51645687e8401426355eedd4ef703a0257d3d76171aadd89fb1989bc7350d",
     "scripts/lib/unifiedWasm.js": "e260492054462a4ebad784a52c639af2b7b10fdcb315547ff20e9a7336cf044a",
     "scripts/market-check.py": "5d0732a841b205522d5b160efe41ef32dd45275eadffe80f705f24cf0aec788c",
     "scripts/select-level.js": "96407533dbf38aca84a5ecef91c4d8d09a17b75eaa5574519756cce061b77dc9",
