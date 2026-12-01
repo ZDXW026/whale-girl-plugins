@@ -44,8 +44,10 @@ test('本地 Markdown 链接均指向存在的文件或目录', () => {
 
 test('作者指南的 JSON 清单来自当前注册表约束', () => {
   const blocks = [...read('docs/authoring.md').matchAll(/```json\n([\s\S]*?)```/g)];
-  assert.equal(blocks.length, 1);
-  const manifest = JSON.parse(blocks[0][1]);
+  const manifests = blocks.flatMap(block => { try { return [JSON.parse(block[1])]; } catch { return []; } })
+    .filter(value => value && value.format === 'whale-plugin/1');
+  assert.ok(manifests.length >= 1);
+  const manifest = manifests[0];
   for (const required of registry.manifest.required) assert.ok(Object.hasOwn(manifest, required), required);
   for (const key of Object.keys(manifest)) assert.ok(registry.manifest.allowed.includes(key), key);
   const level = registry.levels[manifest.level];

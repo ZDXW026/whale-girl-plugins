@@ -420,6 +420,39 @@ def _check_settings_schema(schema, policy, depth, where):
         if key in schema:
             check(kind == 'string' and type(schema[key]) is int and schema[key] >= 0,
                   f'{where}.{key}: only non-negative string lengths are supported')
+    for key in ('minItems', 'maxItems'):
+        if key in schema:
+            check(kind == 'array' and type(schema[key]) is int and schema[key] >= 0,
+                  f'{where}.{key}: only non-negative array lengths are supported')
+    if kind == 'array' and 'minItems' in schema and 'maxItems' in schema:
+        check(schema['minItems'] <= schema['maxItems'], f'{where}: minItems must not exceed maxItems')
+    if 'format' in schema:
+        formats = policy.get('formats')
+        check(kind == 'string' and isinstance(formats, list) and schema['format'] in formats,
+              f'{where}.format: unsupported string format')
+    if 'step' in schema:
+        check(kind in ('integer', 'number') and type(schema['step']) in (int, float)
+              and math.isfinite(schema['step']) and schema['step'] > 0,
+              f'{where}.step: only positive numeric steps are supported')
+    if kind == 'array':
+        items = schema.get('items')
+        check(isinstance(items, dict), f'{where}.items: arrays must declare an items schema')
+        _check_settings_schema(items, policy, depth + 1, f'{where}.items')
+        item_kind = items.get('type')
+        if item_kind == 'object':
+            # 表格：一行是一层对象，单元格只放标量且不带 format，与宿主设置面板的渲染能力一致。
+            cells = items.get('properties')
+            check(isinstance(cells, dict) and bool(cells),
+                  f'{where}.items.properties: a table needs at least one column')
+            for name, cell in cells.items():
+                check(isinstance(cell, dict) and cell.get('type') in ('string', 'integer', 'number', 'boolean')
+                      and 'format' not in cell,
+                      f'{where}.items.properties.{name}: table cells must be scalars without format')
+        else:
+            check(item_kind in ('string', 'integer', 'number', 'boolean') and 'format' not in items,
+                  f'{where}.items: list items must be scalars without format')
+    elif 'items' in schema:
+        check(False, f'{where}.items: only arrays may declare items')
     annotations = policy.get('annotations') or {}
     forbidden = annotations.get('forbiddenRanges') or []
     for name in ('title', 'description'):
@@ -469,6 +502,104 @@ def _check_provides(manifest, registry, where, level):
         else:
             check('intervalSeconds' not in descriptor,
                   f'{where}.provides.{name}: intervalSeconds is not supported')
+
+
+AGENT_ARG_KEY = re.compile(r'^[a-zA-Z][a-zA-Z0-9_]{0,31}$')
+AGENT_PROPERTY_FIELDS = {'type', 'enum', 'minLength', 'maxLength', 'minimum', 'maximum'}
+AGENT_PARAMETER_FIELDS = {'type', 'properties', 'required', 'additionalProperties'}
+
+
+def _agent_value_ok(prop, value):
+    """参数 enum 的取值要符合它自己声明的类型与范围，和宿主 validateSchemaValue 一致。"""
+    kind = prop.get('type')
+    if kind == 'string':
+        if not isinstance(value, str):
+            return False
+        return (('minLength' not in prop or len(value) >= prop['minLength'])
+                and ('maxLength' not in prop or len(value) <= prop['maxLength']))
+    if kind == 'boolean':
+        return isinstance(value, bool)
+    if kind == 'integer':
+        return type(value) is int and _bounds_ok(prop, value)
+    if kind == 'number':
+        return type(value) in (int, float) and math.isfinite(value) and _bounds_ok(prop, value)
+    return False
+
+
+def _bounds_ok(prop, value):
+    return (('minimum' not in prop or value >= prop['minimum'])
+            and ('maximum' not in prop or value <= prop['maximum']))
+
+
+def _check_agent_tools(manifest, registry, where):
+    """2 级只读 Agent 工具：只校验清单声明，不执行插件，也不改变授权语义。
+
+    与宿主 Node/C# 同一套规则：必须 2 级受限 Wasm、声明 agent.tool@1（mode=tool/scope=agent）、
+    calls 为空、不得声明 compat/dataAccess；参数 schema 复用 settingsSchema 的通用校验。
+    """
+    policy = registry.get('agentTools')
+    check(isinstance(policy, dict), f'{where}.agentTools: protocol.json is missing the agentTools policy')
+    provides = manifest.get('provides') if isinstance(manifest.get('provides'), dict) else {}
+    declared = policy['capability'] in provides
+    if not declared and 'agentTools' not in manifest:
+        return
+    provider = provides.get(policy['capability'])
+    check(declared and isinstance(manifest.get('agentTools'), dict)
+          and manifest.get('level') == policy['level']
+          and manifest.get('runtime') == 'wasm-restricted'
+          and 'compat' not in manifest and 'dataAccess' not in manifest
+          and isinstance(manifest.get('calls'), list) and not manifest['calls']
+          and isinstance(provider, dict) and provider.get('mode') == 'tool' and provider.get('scope') == 'agent',
+          f'{where}.agentTools: agent tools need level 2 wasm-restricted, agent.tool@1 and no calls/compat/dataAccess')
+    tools = manifest['agentTools']
+    check(0 < len(tools) <= policy['maxPerPlugin'], f'{where}.agentTools: 1-{policy["maxPerPlugin"]} tools are supported')
+    key_pattern = re.compile(policy['keyPattern'])
+    annotations = registry['settingsSchema'].get('annotations') or {}
+    forbidden = annotations.get('forbiddenRanges') or []
+    for key, tool in tools.items():
+        check(isinstance(key, str) and bool(key_pattern.fullmatch(key)),
+              f'{where}.agentTools: invalid tool key {key!r}')
+        check(isinstance(tool, dict) and set(tool) == {'description', 'parameters'},
+              f'{where}.agentTools.{key}: exactly description and parameters are required')
+        description = tool['description']
+        check(isinstance(description, str) and bool(description.strip()),
+              f'{where}.agentTools.{key}.description: must be a non-empty string')
+        check(len(description.encode('utf-8')) <= policy['maxDescriptionBytes']
+              and len(description) <= annotations.get('description', 0),
+              f'{where}.agentTools.{key}.description: too long')
+        check(all(not any(low <= ord(char) <= high for low, high in forbidden) for char in description),
+              f'{where}.agentTools.{key}.description: contains a forbidden control/format character')
+        schema = tool['parameters']
+        check(isinstance(schema, dict) and set(schema) <= AGENT_PARAMETER_FIELDS
+              and schema.get('type') == 'object' and schema.get('additionalProperties') is False,
+              f'{where}.agentTools.{key}.parameters: unsupported parameter schema')
+        scoped = schema.get('properties')
+        check(isinstance(scoped, dict) and 0 < len(scoped) <= policy['maxProperties'],
+              f'{where}.agentTools.{key}.parameters: invalid property list')
+        check(len(json.dumps(schema, ensure_ascii=False).encode('utf-8')) <= policy['maxParametersBytes'],
+              f'{where}.agentTools.{key}.parameters: parameter schema is too large')
+        for name, prop in scoped.items():
+            check(AGENT_ARG_KEY.fullmatch(name) and name not in ('constructor', 'prototype'),
+                  f'{where}.agentTools.{key}.parameters: invalid parameter name {name!r}')
+            check(isinstance(prop, dict) and prop.get('type') in ('string', 'integer', 'number', 'boolean')
+                  and set(prop) <= AGENT_PROPERTY_FIELDS,
+                  f'{where}.agentTools.{key}.parameters.{name}: unsupported parameter declaration')
+            if prop.get('type') == 'string':
+                check(type(prop.get('maxLength')) is int and prop['maxLength'] <= policy['maxStringLength'],
+                      f'{where}.agentTools.{key}.parameters.{name}: string parameters need a bounded maxLength')
+            if 'minimum' in prop and 'maximum' in prop:
+                check(prop['minimum'] <= prop['maximum'],
+                      f'{where}.agentTools.{key}.parameters.{name}: minimum exceeds maximum')
+            if 'minLength' in prop and 'maxLength' in prop:
+                check(prop['minLength'] <= prop['maxLength'],
+                      f'{where}.agentTools.{key}.parameters.{name}: minLength exceeds maxLength')
+            if 'enum' in prop:
+                choices = prop['enum']
+                check(isinstance(choices, list) and len(choices) <= 8
+                      and all(_agent_value_ok(prop, choice) for choice in choices),
+                      f'{where}.agentTools.{key}.parameters.{name}: invalid enum')
+        _check_settings_schema(schema, registry['settingsSchema'], 0,
+                               f'{where}.agentTools.{key}.parameters')
 
 
 def _check_calls(manifest, registry, where, level):
@@ -527,6 +658,7 @@ def check_v5_manifest(manifest, registry, where):
     _check_compat(manifest, registry, where, level)
     _check_provides(manifest, registry, where, level)
     _check_calls(manifest, registry, where, level)
+    _check_agent_tools(manifest, registry, where)
     if 'settingsSchema' in manifest:
         check(level != 0, f'{where}: level 0 themes cannot declare settingsSchema')
         _check_settings_schema(manifest['settingsSchema'], registry['settingsSchema'], 0,
