@@ -25,6 +25,8 @@
 
 `index-v5.json` 的条目形状是 `{ manifest, manifestSha256, package: { path, download, sha256, bytes }, display }`，下载地址固定在 `main/packages/<id>-<version>.zip`。
 
+旧可执行目录与包冻结保留，不再生成或校验；新投稿仅接受 `whale-plugin/1`。独立纯数据人设包仍按人设格式校验。`DiscussionIssue` 是目录根部的可选评论编号，不属于包内清单。
+
 当前源码放在 `plugins/<id>/`，归档实现不作为创作模板。兼容记录仅见根 README；不要改动已发布包和追溯文件。
 
 **不要手改任何 `index*.json`。** 合并后由 `.github/workflows/index.yml` 在可信 base 上运行 `scripts/build-index.js` 生成目录；`validate-market` 用 `validate.py` 校验目录与包；`market-security` 按 `security/` 的规则检测。

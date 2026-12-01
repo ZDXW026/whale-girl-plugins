@@ -18,6 +18,7 @@ on:
       - 'packages/**'
       - 'discussion-issues.json'
       - 'scripts/build-index.js'
+      - 'scripts/v5.js'
       - 'scripts/sync-discussion-issues.js'
       - 'scripts/sync-discussion-issues.test.js'
       - 'scripts/sync-package-release.js'

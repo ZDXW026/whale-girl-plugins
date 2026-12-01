@@ -311,6 +311,22 @@ def subjects(output, entries, root, reported=None):
     return listed
 
 
+def reject_changed_legacy_packages(root, paths):
+    """Frozen archives remain readable, but submissions cannot publish legacy executables."""
+    for path, status in paths or []:
+        if status == 'removed' or not PACKAGE_PATH.fullmatch(path):
+            continue
+        with ZipFile(root / path) as package:
+            manifests = [item for item in package.infolist() if item.filename == 'plugin.json']
+            check(len(manifests) == 1 and manifests[0].file_size <= 32768,
+                  'invalid_manifest', 'changed package must contain one bounded plugin.json')
+            manifest = json_data(package.read(manifests[0]))
+        check(isinstance(manifest, dict) and (
+            manifest.get('format') == 'whale-plugin/1'
+            or (manifest.get('Api') == 1 and manifest.get('Kind') == 'persona')),
+            'legacy_package_frozen', 'legacy executable packages are frozen: ' + path)
+
+
 def only_changed_packages(entries, paths):
     if paths is None:
         return entries
@@ -379,6 +395,7 @@ def main():
                 # P0-1：派生后仍为 0 条说明投稿内容没有被校验，必须 fail closed，不能“空绿”。
                 check(data['entries'], 'no_v5_entries',
                       'submission has no derivable whale-plugin/1 entries; refusing an empty green result')
+                reject_changed_legacy_packages(root, paths)
                 entries = verify_entries(root, data, protocol_data)
                 immutable(entries, base, root)
                 reported = only_changed_packages(entries, paths) if args.only_changed else entries

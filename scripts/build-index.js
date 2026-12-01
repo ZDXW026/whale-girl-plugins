@@ -8,14 +8,12 @@
  * 现在作者只需要提交两样东西：
  *   plugins/<id>/plugin.json   插件清单
  *   packages/<id>-<version>.zip  固定版本的安装包
- * 目录（index.json / index-v2.json / index-v3.json / index-v4.json / index-personas.json 以及
- * whale-plugin/1 的 index-v5.json）由这个脚本生成。
+ * 仅生成人设 index-personas.json 与 whale-plugin/1 的 index-v5.json；旧可执行目录冻结。
  *
  * 用法：
- *   node scripts/build-index.js              # 写入仓库根目录的四个目录文件
+ *   node scripts/build-index.js              # 写入仓库根目录的两个当前目录文件
  *   node scripts/build-index.js --out <dir>  # 写到别处（PR 校验用，不动工作区）
  *   node scripts/build-index.js --check      # 只检查目录是否与源码同步，漂移则退出码 1
- *   node scripts/build-index.js --legacy-only # 只生成 Api 1-4 旧目录，不触碰 index-v5
  */
 
 const crypto = require('node:crypto');
@@ -81,118 +79,26 @@ function provenanceBindsPlugin(file, manifest) {
 
 /** 扫描 plugins/ + packages/，返回 { 目录文件名: [条目...] } */
 function collect(root = ROOT, options = {}) {
-  const out = { [BY_API[1]]: [], [BY_API[2]]: [], [BY_API[3]]: [], [BY_API[4]]: [], [PERSONA]: [], [V5_INDEX]: [] };
-  const discussionsFile = path.join(root, 'discussion-issues.json');
-  const discussions = fs.existsSync(discussionsFile) ? readJson(discussionsFile) : {};
-  if (!discussions || Array.isArray(discussions) || typeof discussions !== 'object'
-      || Object.entries(discussions).some(([id, issue]) => !/^[a-z][a-z0-9-]{0,47}$/.test(id)
-        || !Number.isInteger(issue) || issue <= 0 || issue > 2147483647)
-      || new Set(Object.values(discussions)).size !== Object.keys(discussions).length) {
-    throw new Error('discussion-issues.json 需要为每个插件指定不同的正整数 Issue 编号');
-  }
-  const pluginsDir = path.join(root, 'plugins');
-  const packagesDir = path.join(root, 'packages');
-  if (!fs.existsSync(pluginsDir)) return out;
-  const candidates = new Map();
-  const reviewedSources = new Map();
-
-  function addCandidate(manifest, zipFile, sourceLabel) {
-    if (!manifest || manifest.format === 'whale-plugin/1') return;
-    const catalog = catalogFor(manifest);
-    if (!catalog) {
-      console.warn(`跳过 ${sourceLabel}：Api=${manifest.Api} Kind=${manifest.Kind} 没有对应目录`);
-      return;
-    }
-    const zipName = `${manifest.Id}-${manifest.Version}.zip`;
-    if (path.basename(zipFile) !== zipName || !fs.existsSync(zipFile)) return;
-    const packaged = manifestFromPackage(zipFile);
-    if (!isDeepStrictEqual(packaged, manifest)) {
-      throw new Error(`${sourceLabel} 与 ${path.basename(zipFile)} 的 plugin.json 不一致`);
-    }
-    const key = `${catalog}\0${manifest.Id}`;
-    const existing = candidates.get(key);
-    if (!existing || compareVersions(manifest.Version, existing.manifest.Version) > 0) {
-      candidates.set(key, { manifest, zipFile });
-    }
-  }
-
-  // 源码清单是旧目录的审查边界。只扫描 packages/ 会允许任意更高版本 ZIP
-  // 在没有对应源码变更的情况下自动上架。
-  for (const name of fs.readdirSync(pluginsDir).sort()) {
-    const directory = path.join(pluginsDir, name);
-    if (!fs.statSync(directory).isDirectory()) continue;
-
-    // 迁移后的目录通常用顶层 v5 清单，并在 legacy/ 保留旧版源码。
-    // 两个频道可以共用同一个 id，因此这里要分别读取，而不是看到 v5 就跳过整个目录。
-    const manifests = [
-      { file: path.join(directory, 'plugin.json'), label: name },
-      { file: path.join(directory, 'legacy', 'plugin.json'), label: `${name}/legacy` },
-    ];
-    for (const source of manifests) {
-      if (!fs.existsSync(source.file)) continue;
-      let manifest;
-      try {
-        manifest = readJson(source.file);
-      } catch (error) {
-        console.warn(`跳过 plugins/${source.label}：plugin.json 解析失败（${error.message}）`);
-        continue;
-      }
-      // whale-plugin/1 由 v5.collectV5 单独生成 index-v5.json，不进 Api 1-4 目录。
-      if (manifest.format === 'whale-plugin/1') continue;
-      const catalog = catalogFor(manifest);
-      if (!catalog) {
-        console.warn(`跳过 plugins/${source.label}：Api=${manifest.Api} Kind=${manifest.Kind} 没有对应目录`);
-        continue;
-      }
-      const zipFile = path.join(packagesDir, `${manifest.Id}-${manifest.Version}.zip`);
-      if (!fs.existsSync(zipFile)) {
-        // 没有对应 ZIP 视为草稿，不上架，也不报错（作者可以先提源码）。
-        continue;
-      }
-      reviewedSources.set(`${manifest.Id}\0${manifest.Version}`, manifest);
-      addCandidate(manifest, zipFile, `plugins/${source.label}`);
-    }
-  }
-
-  // 历史迁移保留了一些只有 ZIP + provenance、没有对应 legacy/plugin.json 的
-  // 已发布版本。仅在这种情况下允许 packages/ 兜底；没有溯源的高版本仍是未审查包。
-  if (fs.existsSync(packagesDir)) {
-    for (const name of fs.readdirSync(packagesDir).sort()) {
-      if (!name.toLowerCase().endsWith('.zip')) continue;
-      const zipFile = path.join(packagesDir, name);
-      let manifest;
-      try {
-        manifest = manifestFromPackage(zipFile);
-      } catch (error) {
-        console.warn(`跳过 packages/${name}：${error.message}`);
-        continue;
-      }
-      if (!manifest || manifest.format === 'whale-plugin/1') continue;
-      if (reviewedSources.has(`${manifest.Id}\0${manifest.Version}`)) continue;
-      const proof = path.join(root, 'provenance', `${manifest.Id}-${manifest.Version}.json`);
-      if (!fs.existsSync(proof) || !provenanceBindsPlugin(proof, manifest)) {
-        console.warn(`跳过 packages/${name}：缺少已审查源码或 provenance`);
-        continue;
-      }
-      addCandidate(manifest, zipFile, `provenance/${path.basename(proof)}`);
-    }
-  }
-
-  for (const { manifest, zipFile } of candidates.values()) {
-    const catalog = catalogFor(manifest);
-    out[catalog].push({
-      ...manifest,
+  if (options.legacyOnly) throw new Error('旧协议目录已冻结，不再生成旧包目录');
+  const out = { [PERSONA]: [], [V5_INDEX]: v5.collectV5(root) };
+  const plugins = path.join(root, 'plugins');
+  if (!fs.existsSync(plugins)) return out;
+  const mappingFile = path.join(root, 'discussion-issues.json');
+  const discussions = fs.existsSync(mappingFile) ? readJson(mappingFile) : {};
+  for (const name of fs.readdirSync(plugins).sort()) {
+    const source = path.join(plugins, name, 'plugin.json');
+    if (!fs.existsSync(source)) continue;
+    const manifest = readJson(source);
+    // 人设是独立纯数据格式，不作为旧可执行插件重新上架。
+    if (manifest.Api !== 1 || manifest.Kind !== 'persona') continue;
+    const zipFile = path.join(root, 'packages', `${manifest.Id}-${manifest.Version}.zip`);
+    if (!fs.existsSync(zipFile)) continue;
+    if (!isDeepStrictEqual(manifestFromPackage(zipFile), manifest))
+      throw new Error(`plugins/${name} 与安装包清单不一致`);
+    out[PERSONA].push({ ...manifest,
       ...(Object.hasOwn(discussions, manifest.Id) ? { DiscussionIssue: discussions[manifest.Id] } : {}),
-      Download: PREFIX + path.basename(zipFile),
-      Sha256: sha256(zipFile),
-    });
+      Download: PREFIX + path.basename(zipFile), Sha256: sha256(zipFile) });
   }
-
-  if (options.legacyOnly) delete out[V5_INDEX];
-  else out[V5_INDEX] = v5.collectV5(root);
-  const compare = (a, b) => String(a.Id).localeCompare(String(b.Id))
-    || versionKey(a.Version).reduce((acc, part, index) => acc || part - (versionKey(b.Version)[index] || 0), 0);
-  for (const key of Object.keys(out)) if (key !== V5_INDEX) out[key].sort(compare);
   return out;
 }
 
