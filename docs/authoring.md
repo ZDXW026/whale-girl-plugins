@@ -70,12 +70,42 @@ exports.providers = {
 | 替换或增强检索 | `chat.search@1` | `replace` 或 `enhance` / `all` | 4 |
 | 定时运行 | `task.tick@1` | `schedule` / `all`，另填 `intervalSeconds` | 4 |
 | 启停与提交结果观察 | `app.start@1`、`app.stop@1`、`chat.dispatched@1` | `observe` / `all` | 4 |
+| 只读 Agent 工具 | `agent.tool@1` | `tool` / `agent` | 2 |
 
 完整输入输出见 `registry.schemas`，表格只用于选型。声明一个扩展点不会自动补出其实现或额外权限。`observe` 的返回值不能用来修改宿主；`chat.dispatched@1` 也不是微信送达证明。
 
+### 2 级只读 Agent 工具
+
+2 级受限 Wasm 插件可以让聊天模型调用只读工具：`provides` 声明 `agent.tool@1`（`mode: "tool"`、`scope: "agent"`），清单再写 `agentTools`：
+
+```json
+"agentTools": {
+  "word": {
+    "description": "查询词条",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"term": {"type": "string", "maxLength": 64}},
+      "required": ["term"]
+    }
+  }
+}
+```
+
+- 每个插件最多 4 个工具，键名须匹配 `^[a-z][a-z0-9]{0,7}$`；`description` 非空、最多 480 字节。
+- `parameters` 是宿主校验的参数 schema：最多 8 个参数，参数名 `^[a-zA-Z][a-zA-Z0-9_]{0,31}$`，类型只用 `string` / `integer` / `number` / `boolean`，不能嵌套对象或数组；字符串参数必须写 `maxLength`（≤512），`enum` 最多 8 项。
+- 声明 `agentTools` 时 `calls` 必须为空，不得声明 `compat` / `dataAccess`，等级必须是 2。用户在插件授权之外还要按插件 ID 单独同意；工具只接收校验后的参数，不接触宿主接口或聊天状态。
+
 ## 设置与用户说明
 
-所有配置、预览、运行和结果统一放在「插件市场 → 已安装 → 插件卡片 → 设置」。用 `settingsSchema` 描述对象、字符串、布尔及数字范围；根必须为 object，支持的关键字见 `registry.settingsSchema.supportedKeywords`。不要加入该白名单没有的 `default` 等关键字；默认值由实现处理并写进 README。
+所有配置、预览、运行和结果统一放在「插件市场 → 已安装 → 插件卡片 → 设置」。用 `settingsSchema` 描述表单：根必须为 object，支持的关键字见 `registry.settingsSchema.supportedKeywords`。不要加入该白名单没有的 `default` 等关键字；默认值由实现处理并写进 README。
+
+- 控件形态：`string` 可用 `format` 选 `text`（默认）、`multiline`（多行）、`secret`（密码框 + 显示切换）、`color`（色块 + 调色窗）、`file` / `directory`（本机选择）、`time` / `ranges`（24 小时制时间 / 时段）、`notice`（宿主渲染的只读提示条，不是输入项）。
+- 数字：`minimum` + `maximum` 会渲染成滑块加输入框；`step` 指定滑块刻度，没写时按范围自动取。
+- 枚举：`enum` 不超过 4 项时用单选按钮，多了是下拉。
+- 列表：`type: "array"` + 标量 `items`，支持 `minItems` / `maxItems`；列表项不接受 `format`。
+- 表格：`items` 写成一层对象（`properties` + `required` + `additionalProperties: false`）时渲染成表格，单元格只收标量且不带 `format`；不支持嵌套表格。
+- 保存时宿主会归一化取值（`9:00` → `09:00`、`#a1b2c3` → `#A1B2C3`），插件按归一化后的写法读取。
 
 代码必须消费用户保存的设置，并测试缺项、非法值和改变设置后的行为。需要系统提示词或历史时显式申请 `dataAccess` 中的 `model.prompt` / `chat.history`；不要用文件访问绕过宿主数据授权。插件 README 应包含用途、最低版本、等级、provides/calls、设置表、可复制 JSON、故障处理及未实现能力。
 

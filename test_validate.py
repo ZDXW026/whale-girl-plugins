@@ -364,7 +364,8 @@ class V5Tests(unittest.TestCase):
              'exceeds 40 characters'),
             ({'type': 'object', 'properties': {'x': {'type': 'string', 'title': 'x\x01'}}},
              'forbidden control/format'),
-            ({'type': 'array'}, 'unsupported settingsSchema type'),
+            # array 现在是合法类型；根节点仍必须是 object。
+            ({'type': 'array'}, 'settingsSchema root must be an object'),
         ]:
             with self.subTest(pattern=pattern):
                 self.assert_rejected(base_manifest(settingsSchema=schema), "exports.providers = {};\n",
@@ -372,6 +373,144 @@ class V5Tests(unittest.TestCase):
         theme_manifest = base_manifest(level=0, settingsSchema={'type': 'object'})
         self.assert_rejected(theme_manifest, json.dumps(base_theme()).encode('utf-8'),
                              pattern='themes cannot declare settingsSchema')
+
+    def test_settings_schema_accepts_formats_lists_and_tables(self):
+        """新控件形态只在设置面板生效，取值语义不变：format/step/array 都必须能过市场校验。"""
+        schema = {
+            'type': 'object',
+            'additionalProperties': False,
+            'properties': {
+                'token': {'type': 'string', 'format': 'secret'},
+                'ratio': {'type': 'number', 'minimum': 0, 'maximum': 1, 'step': 0.05},
+                'tags': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1, 'maxItems': 5},
+                'rules': {
+                    'type': 'array',
+                    'title': '规则',
+                    'maxItems': 20,
+                    'items': {
+                        'type': 'object',
+                        'properties': {
+                            'keyword': {'type': 'string', 'title': '关键词'},
+                            'weight': {'type': 'integer', 'minimum': 0, 'maximum': 100},
+                            'enabled': {'type': 'boolean'},
+                        },
+                        'required': ['keyword'],
+                        'additionalProperties': False,
+                    },
+                },
+            },
+        }
+        self.publish_ok(base_manifest(settingsSchema=schema))
+        self.assertEqual(validate(self.root), 1)
+
+    def test_settings_schema_rejects_misplaced_extension_keywords(self):
+        cases = [
+            ({'type': 'object', 'properties': {'x': {'type': 'integer', 'format': 'secret'}}},
+             'format: unsupported string format'),
+            ({'type': 'object', 'properties': {'x': {'type': 'string', 'format': 'webview'}}},
+             'format: unsupported string format'),
+            ({'type': 'object', 'properties': {'x': {'type': 'string', 'step': 1}}},
+             'step: only positive numeric steps'),
+            ({'type': 'object', 'properties': {'x': {'type': 'number', 'step': 0}}},
+             'step: only positive numeric steps'),
+            ({'type': 'object', 'properties': {'x': {'type': 'array'}}},
+             'items: arrays must declare an items schema'),
+            ({'type': 'object', 'properties': {'x': {'type': 'array', 'items': {
+                'type': 'array', 'items': {'type': 'string'}}}}},
+             'list items must be scalars without format'),
+            ({'type': 'object', 'properties': {'x': {'type': 'array', 'items': {
+                'type': 'object', 'properties': {}}}}},
+             'table needs at least one column'),
+            ({'type': 'object', 'properties': {'x': {'type': 'array', 'items': {
+                'type': 'object', 'properties': {'c': {'type': 'string', 'format': 'color'}}}}}},
+             'table cells must be scalars without format'),
+            ({'type': 'object', 'properties': {'x': {'type': 'array', 'items': {
+                'type': 'string'}, 'minItems': 3, 'maxItems': 1}}},
+             'minItems must not exceed maxItems'),
+            ({'type': 'object', 'properties': {'x': {'type': 'string', 'minItems': 1}}},
+             'only non-negative array lengths'),
+            ({'type': 'object', 'properties': {'x': {'type': 'string', 'items': {'type': 'string'}}}},
+             'only arrays may declare items'),
+        ]
+        for schema, pattern in cases:
+            with self.subTest(pattern=pattern):
+                self.assert_rejected(base_manifest(settingsSchema=schema), "exports.providers = {};\n",
+                                     pattern=pattern)
+
+    def test_agent_tool_manifest_matches_host_policy(self):
+        def manifest(tools=None, **overrides):
+            base = base_manifest(level=2, provides={'agent.tool@1': {'mode': 'tool', 'scope': 'agent'}})
+            if tools is not None:
+                base['agentTools'] = tools
+            base.update(overrides)
+            return base
+
+        good = {
+            'word': {
+                'description': '查询词条',
+                'parameters': {
+                    'type': 'object',
+                    'additionalProperties': False,
+                    'properties': {
+                        'term': {'type': 'string', 'maxLength': 64},
+                        'limit': {'type': 'integer', 'minimum': 1, 'maximum': 5},
+                    },
+                    'required': ['term'],
+                },
+            },
+        }
+        self.publish_ok(manifest(tools=good), wasm_run_only())
+        self.assertEqual(validate(self.root), 1)
+
+    def test_agent_tool_manifest_rejections(self):
+        def tool(**overrides):
+            payload = {
+                'description': '查询词条',
+                'parameters': {
+                    'type': 'object',
+                    'additionalProperties': False,
+                    'properties': {'term': {'type': 'string', 'maxLength': 64}},
+                },
+            }
+            payload.update(overrides)
+            return payload
+
+        def manifest(tools=None, **overrides):
+            base = base_manifest(level=2, provides={'agent.tool@1': {'mode': 'tool', 'scope': 'agent'}})
+            if tools is not None:
+                base['agentTools'] = tools
+            base.update(overrides)
+            return base
+
+        cases = [
+            (manifest(tools={'Bad-Key': tool()}), 'invalid tool key'),
+            (manifest(tools={'word': tool(description=' ')}), 'must be a non-empty string'),
+            (manifest(tools={'word': tool(description='词' * 241)}), 'description: too long'),
+            (manifest(tools={'word': {'description': 'x', 'parameters': {
+                'type': 'object', 'additionalProperties': True, 'properties': {}}}}),
+             'unsupported parameter schema'),
+            (manifest(tools={'word': tool(parameters={
+                'type': 'object', 'additionalProperties': False,
+                'properties': {f'p{index}': {'type': 'string', 'maxLength': 4} for index in range(9)}})}),
+             'invalid property list'),
+            (manifest(tools={'word': tool(parameters={
+                'type': 'object', 'additionalProperties': False,
+                'properties': {'term': {'type': 'string'}}})}),
+             'bounded maxLength'),
+            (manifest(tools={'word': tool(parameters={
+                'type': 'object', 'additionalProperties': False,
+                'properties': {'term': {'type': 'string', 'maxLength': 4, 'enum': ['abcdefghij']}}})}),
+             'invalid enum'),
+            # 声明了 agentTools 却没有 agent.tool@1 提供者：必须拒绝，否则装到宿主才发现。
+            (base_manifest(level=2, agentTools={'word': tool()}), 'agent tools need level 2'),
+            # 工具数量超过 protocol.json 的 maxPerPlugin。
+            (manifest(tools={f'tool{index}': tool() for index in range(5)}), 'tools are supported'),
+            # 4 级 Node 插件不能声明只读 Agent 工具。
+            (base_manifest(agentTools={'word': tool()}), 'agent tools need level 2'),
+        ]
+        for manifest_case, pattern in cases:
+            with self.subTest(pattern=pattern):
+                self.assert_rejected(manifest_case, wasm_run_only(), pattern=pattern)
 
     # ---- ZIP safety ------------------------------------------------------
     def test_zip_exact_files_and_safety_are_enforced(self):

@@ -11,6 +11,7 @@
 - `calls` 是宿主能力白名单：4 级只能声明 `protocol.json` 中 4 级 `calls` 列出的能力；1–3 级 `calls` 必须为空。
 - 3 级可在清单写 `dataAccess`（`chat.history` / `model.prompt`），且必须声明实际使用的 `chat.*` 提供者；1–2 级不得声明。
 - 0 级必须 `provides: {}`、`calls: []`，不得声明 `settingsSchema` / `dataAccess`，`minAppVersion` 不低于 4.3.0。
+- 2 级可声明只读 Agent 工具：`provides` 加 `agent.tool@1`（`mode: "tool"`、`scope: "agent"`），清单再写 `agentTools`（1–4 个工具，每个含 `description` 与 `parameters`）；`calls` 必须为空，不得声明 `compat` / `dataAccess`。规则见 `docs/authoring.md`。
 - `protocol.json` 是宿主 `pluginProtocolRegistry.json` 的副本，`_source` 记录来源仓库、提交与 sha256；等级、能力、schema 与大小限制都以它为准，升级协议时重新复制并更新 `_source`。
 
 大小限制：清单 ≤32 KiB；1–3 级 Wasm ≤512 KiB；4 级 `plugin.js` ≤8 MiB；0 级 `theme.json` ≤64 KiB；安装包 ≤16 MiB。
@@ -52,7 +53,7 @@ submit 已包含打包，不要先执行 package 再重复生成同版本包；�
 
 ## 5. 设置、文档与展示
 
-- 用户可调的开关、阈值、触发条件放在插件卡片「设置」，用 `settingsSchema` 描述类型与范围；插件代码要消费保存值，并为缺项、旧配置和无效值提供安全默认值或明确错误。
+- 用户可调的开关、阈值、触发条件放在插件卡片「设置」，用 `settingsSchema` 描述类型与范围；插件代码要消费保存值，并为缺项、旧配置和无效值提供安全默认值或明确错误。控件形态用 `format`（多行 / 密钥 / 颜色 / 文件 / 目录 / 时间 / 时段 / 只读提示），数字用 `minimum` / `maximum` / `step` 出滑块，多值用 `array`（标量 `items` 是列表，一层对象 `items` 是表格）。
 - `plugins/<id>/README.md` 写清每个字段的用途、默认值、类型与范围，以及可直接复制的设置 JSON；`GUIDE.md` 可作为独立教程。
 - `plugins/<id>/market.json` 只接受 `readme`、`images`、`donation`：`readme` 默认 `README.md`；`images` 最多 8 张；`donation` 只接受爱发电个人主页链接。更新时间由生成器从 Git 提交时间推导，作者不能手写。
 - 插件不得在主工作台、状态栏、系统设置或托盘自行加入口；配置、权限确认、预览、运行和结果统一在「插件市场 → 已安装 → 设置」。
