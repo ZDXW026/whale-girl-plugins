@@ -51,7 +51,7 @@
   "marketUpstream": [
     {
       "file": "validate.py",
-      "sha256": "462db755b798230bacee56f74a7e73cf4d2ff61411098515b83995b14b7494e0"
+      "sha256": "b0b50793a02b94f5b9da17cc27d1686dafaba2f23dfa19e851e2d890ba65faac"
     },
     {
       "file": "protocol.json",
@@ -116,17 +116,17 @@
     "assets/templates/scheduled-task/plugin.json": "d812b6af0d9596a17d8d421ac8f9a339d49729883cdf3ca2f9139e53510d51ff",
     "assets/templates/scheduled-task/test.js": "2daa4d74c3c49a32ecb54cebaecdc4ca52fae2a7092853d4d4d8b3258d8444ed",
     "LICENSE": "7859fd3e0031dae28e146820427050c1976843048b4f43c7cb6ee0b241c8791c",
-    "protocol.json": "b79395a8617088afe69c29fa559306c920583b0feb1295b76108bedcd579ce9f",
+    "protocol.json": "b7314185e5e23fb304ff1d33bf7bc434236f002d6d7d75bd7b293f97ae5c7568",
     "references/market.md": "17d23969123b51867c30cfb5f913719b3bfdb08bb06d3491c916c3d01dc56062",
     "references/protocol.md": "e12f815a1ef268e758c2bd823a097613895ab222b08ce9b6b70d92b8e9ee7f8c",
     "references/workflow.md": "ab71cc3c56d540db0fc45f8ace449e940f9a5f48b0ddc539f16d96ab0c0b071d",
     "scripts/author.js": "f0fae3eb45152a0dc3a9db3b29bddd1846b757dcc1515658bc12e2f97f64b5af",
     "scripts/install.py": "b487d3d8e29ab9320925e902e7eb9949a95836234e715d6e91f23178ab2da6f3",
     "scripts/lib/host-cli.js": "817e641a0752a89c40580aa6e48cab64ac86117180969551afd1eb97eb29d7a2",
-    "scripts/lib/market-validate.py": "de6f746fb2eaff2196abc8935d8577700ab1cd399758b3cad1a9801a7be5aa3c",
+    "scripts/lib/market-validate.py": "462db755b798230bacee56f74a7e73cf4d2ff61411098515b83995b14b7494e0",
     "scripts/lib/pluginProtocol.js": "38fef2dd64704967717927326bbf4c06a7fedbc781eca6f88049c7d45f2d4eb5",
     "scripts/lib/pluginProtocolRegistry.json": "c1ddda26125e15cae2471384d6d2ad6795c71bfc434fffc27706cfd15338cb17",
-    "scripts/lib/protocol.json": "b79395a8617088afe69c29fa559306c920583b0feb1295b76108bedcd579ce9f",
+    "scripts/lib/protocol.json": "b7314185e5e23fb304ff1d33bf7bc434236f002d6d7d75bd7b293f97ae5c7568",
     "scripts/lib/unifiedWasm.js": "e260492054462a4ebad784a52c639af2b7b10fdcb315547ff20e9a7336cf044a",
     "scripts/market-check.py": "5d0732a841b205522d5b160efe41ef32dd45275eadffe80f705f24cf0aec788c",
     "scripts/select-level.js": "96407533dbf38aca84a5ecef91c4d8d09a17b75eaa5574519756cce061b77dc9",
