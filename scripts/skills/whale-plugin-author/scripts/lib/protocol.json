@@ -1,11 +1,11 @@
 {
   "_source": {
     "repo": "https://github.com/Banan1cee/whale_girl",
-    "commit": "00c6053f19dd7670c5d2860b0222a735d40db9b5",
+    "commit": "73188ef67c45cdd27a45386b64962c0747bd3730",
     "path": "src/services/pluginProtocolRegistry.json",
-    "sha256": "8dc311c71f338ec9cd63a87805e82bc670000c66e14709ec715856d9d3a8a819",
-    "copiedAt": "2026-11-30",
-    "commitNote": "Pinned to host commit 00c6053; the registry includes message.sendCover@1 and matches the verified runtime pin. Fixed-image verification evidence: security/verification/2026-11-30-fixed-image.json."
+    "sha256": "c1ddda26125e15cae2471384d6d2ad6795c71bfc434fffc27706cfd15338cb17",
+    "copiedAt": "2026-12-01",
+    "commitNote": "Synced to host main 73188ef (4.3.0 dev): settingsSchema adds format/step/items/minItems/maxItems, array type and the formats whitelist; the registry also carries agentTools/agent.tool@1 from host PR #246. Fixed-image verification still pins 00c6053 (security/verification/2026-11-30-fixed-image.json); re-run fixed-image verification against this registry before the next release gate."
   },
   "registry": {
     "format": "whale-plugin/1",
@@ -38,7 +38,8 @@
         "runtime": "wasm-restricted",
         "entry": "plugin.wasm",
         "providers": [
-          "tool.run@1"
+          "tool.run@1",
+          "agent.tool@1"
         ],
         "calls": [],
         "maxEntryBytes": 524288
@@ -161,6 +162,7 @@
         "calls",
         "dataAccess",
         "settingsSchema",
+        "agentTools",
         "executionTimeoutMs",
         "compat"
       ],
@@ -208,6 +210,20 @@
       "minExecutionTimeoutMs": 100,
       "maxExecutionTimeoutMs": 120000
     },
+    "agentTools": {
+      "capability": "agent.tool@1",
+      "level": 2,
+      "keyPattern": "^[a-z][a-z0-9]{0,7}$",
+      "maxPerPlugin": 4,
+      "maxListed": 16,
+      "maxDescriptionBytes": 480,
+      "maxParametersBytes": 2048,
+      "maxProperties": 8,
+      "maxStringLength": 512,
+      "maxArgsBytes": 4096,
+      "maxOutputBytes": 4096,
+      "maxTimeoutMs": 3000
+    },
     "providers": {
       "tool.run@1": {
         "modes": [
@@ -219,6 +235,17 @@
         "inputSchema": "json",
         "outputSchema": "json",
         "sideEffect": "manual"
+      },
+      "agent.tool@1": {
+        "modes": [
+          "tool"
+        ],
+        "scopes": [
+          "agent"
+        ],
+        "inputSchema": "agent.tool.input@1",
+        "outputSchema": "agent.tool.output@1",
+        "sideEffect": "none"
       },
       "chat.generate@1": {
         "modes": [
@@ -766,6 +793,35 @@
       }
     },
     "schemas": {
+      "agent.tool.input@1": {
+        "type": "object",
+        "required": [
+          "tool",
+          "args"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "tool": {
+            "type": "string",
+            "maxLength": 8
+          },
+          "args": {
+            "type": "object"
+          }
+        }
+      },
+      "agent.tool.output@1": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "json": {
         "type": "json"
       },
@@ -2379,7 +2435,12 @@
         "minLength",
         "maxLength",
         "title",
-        "description"
+        "description",
+        "format",
+        "step",
+        "items",
+        "minItems",
+        "maxItems"
       ],
       "maxDepth": 8,
       "allowedTypes": [
@@ -2387,7 +2448,19 @@
         "string",
         "integer",
         "number",
-        "boolean"
+        "boolean",
+        "array"
+      ],
+      "formats": [
+        "text",
+        "multiline",
+        "secret",
+        "color",
+        "file",
+        "directory",
+        "time",
+        "ranges",
+        "notice"
       ],
       "annotations": {
         "title": 40,

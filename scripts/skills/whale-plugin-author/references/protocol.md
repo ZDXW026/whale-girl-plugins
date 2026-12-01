@@ -14,7 +14,7 @@ ZIP 根目录只能有 `plugin.json` 和该等级的入口。`level` 是必填�
 | --- | --- | --- |
 | 0 | `theme.json` / `theme-data` | 无：`provides`、`calls` 必须为空，不执行任何代码 |
 | 1 | `plugin.wasm` / `wasm-restricted` | 手动整数工具 `tool.run@1` |
-| 2 | `plugin.wasm` / `wasm-restricted` | 手动 UTF-8 文本工具 `tool.run@1` |
+| 2 | `plugin.wasm` / `wasm-restricted` | 手动 UTF-8 文本工具 `tool.run@1` 或只读 Agent 工具 `agent.tool@1` |
 | 3 | `plugin.wasm` / `wasm-restricted` | `tool.run@1`、`chat.reply@1`、`chat.pre_reply@1`(gate)、`chat.prompt@1`、`chat.before_send@1`、`chat.received@1`(observe)；可申请 `chat.history` / `model.prompt` |
 | 4 | `plugin.js` / `node-full` | 注册表全部 13 个 provider：`tool.run@1`、`chat.generate@1`、`chat.reply@1`、`chat.handle@1`、`chat.search@1`、`task.tick@1`、`chat.pre_reply@1`、`chat.prompt@1`、`chat.before_send@1`、`chat.dispatched@1`、`app.start@1`、`app.stop@1`、`chat.received@1`；另加声明的 `calls` |
 

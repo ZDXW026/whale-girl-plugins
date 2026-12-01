@@ -6,7 +6,8 @@ const skill=path.join(temp,'installed-skill');fs.cpSync(source,skill,{recursive:
 const cli=path.join(skill,'scripts/author.js');let checks=0;
 function run(file,args=[],ok=true){const r=cp.spawnSync(process.execPath,[file,...args],{encoding:'utf8',cwd:temp,timeout:15000});assert.equal(r.status===0,ok,`${file} ${args.join(' ')}\n${r.stdout}\n${r.stderr}`);checks++;return r;}
 const select=require(path.join(skill,'scripts/select-level')).select;
-for(const [spec,level] of [[{kind:'theme'},0],[{kind:'integer-tool'},1],[{kind:'text-tool'},2],[{kind:'chat',providers:['chat.prompt@1']},3],[{kind:'chat',providers:['chat.pre_reply@1']},3],[{kind:'text-tool',systemNeeds:['network']},4],[{kind:'text-tool',calls:['status.read@1']},4]]){assert.equal(select(spec).level,level);checks++;}
+for(const [spec,level] of [[{kind:'theme'},0],[{kind:'integer-tool'},1],[{kind:'text-tool'},2],[{kind:'agent-tool'},2],[{kind:'chat',providers:['chat.prompt@1']},3],[{kind:'chat',providers:['chat.pre_reply@1']},3],[{kind:'text-tool',systemNeeds:['network']},4],[{kind:'text-tool',calls:['status.read@1']},4]]){assert.equal(select(spec).level,level);checks++;}
+assert.deepEqual(select({kind:'agent-tool'}).required.providers,['agent.tool@1']);assert.throws(()=>select({kind:'agent-tool',systemNeeds:['network']}));checks+=2;
 assert.equal(select({kind:'text-tool',unsupportedNeeds:['custom launcher sidebar']}).needsSourceInvestigation,true);
 assert.equal(select({kind:'text-tool',calls:['message.submit@1']}).needsSourceInvestigation,true);
 const optional=select({kind:'text-tool',optional:{systemNeeds:['network']}});assert.equal(optional.level,2);assert.equal(optional.withOptional.level,4);assert.equal(optional.optionalTradeoff,true);
@@ -21,6 +22,16 @@ for(let level=0;level<=4;level++){
  // Differential check: pinned market validation and host pure validation both accept all levels.
  const upstream=path.join(root,'..','whale_gril','scripts/plugin-cli.js');if(fs.existsSync(upstream))run(upstream,['test',project]);
 }
+const agentProject=path.join(temp,'agent-tool-sample');
+const agentInit=JSON.parse(run(cli,['init',agentProject,'agent-tool']).stdout);assert.equal(agentInit.level,2);assert.equal(agentInit.kind,'agent-tool');checks+=2;
+run(path.join(agentProject,'build.js'));run(path.join(agentProject,'test.js'));
+for(const command of ['validate','test','market-check'])run(cli,[command,agentProject]);
+const agentManifestPath=path.join(agentProject,'plugin.json'),agentOriginal=fs.readFileSync(agentManifestPath),agentManifest=JSON.parse(agentOriginal);
+assert.equal(agentManifest.provides['agent.tool@1'].scope,'agent');assert.equal(agentManifest.calls.length,0);checks+=2;
+function badAgent(change){fs.writeFileSync(agentManifestPath,JSON.stringify(change));run(cli,['validate',agentProject],false);run(cli,['market-check',agentProject],false);fs.writeFileSync(agentManifestPath,agentOriginal);}
+badAgent({...agentManifest,calls:['status.read@1']});badAgent({...agentManifest,dataAccess:['chat.history']});badAgent({...agentManifest,compat:'api3'});
+const agentZip=path.join(temp,'agent-tool.zip');run(cli,['pack',agentProject,'--out',agentZip]);run(cli,['validate',agentZip]);
+const hostSelect=select({kind:'agent-tool'});assert.equal(hostSelect.level,2);
 const wasm=require(path.join(skill,'scripts/lib/unifiedWasm'));
 const protocol=require(path.join(skill,'scripts/lib/pluginProtocol'));
 for(const level of [1,2,3]){
