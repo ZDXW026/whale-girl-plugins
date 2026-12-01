@@ -1,51 +1,56 @@
 {
-  "Id": "voice-tone",
-  "Name": "语音语气",
-  "Author": "Jy-Levent",
-  "Version": "1.0.3",
-  "MinAppVersion": "4.1.2",
-  "Description": "按 data/voice-presets.json 的当前预设同步 Breeze TTS 语气指令，并按每套预设自己的语音概率（voiceChance）决定这条发语音还是文字——发语音时插入官方音效标签（[喊叫]/[叹气] 等，只用鲸鲸支持的 34 个）；预设缺失自动生成内置默认（暴躁/呆萌/普通/温柔/冷酷 五套），已存在绝不覆盖。切换语气：改 voice-presets.json 最上面的 active 一个词即可（irritable 暴躁 / adorkable 呆萌 / normal 普通 / gentle 温柔 / cold 冷酷），下条回复生效、无需重启。发送交给鲸鲸原生流程，不会吞消息，也不会给文字回复塞标签。仅适用于 Breeze TTS。配套编辑器在作者仓库 Jy-Levent/whale-voice-tone-tools，另外下载就好。",
-  "Settings": [
-    {
-      "Key": "enabled",
-      "Name": "启用",
-      "Type": "boolean",
-      "Default": true,
-      "Description": "关闭后插件完全不干预：不改语音方式、不加标签、不往提示词里注入规则"
+  "format": "whale-plugin/1",
+  "level": 3,
+  "id": "voice-tone",
+  "name": "语音语气",
+  "author": "Jy-Levent",
+  "version": "2.1.0",
+  "minAppVersion": "4.3.0",
+  "description": "在 4.3 受限 Wasm 环境中注入 Breeze 语音标签规范，并在用户明确要求语音时按内置预设给草稿加官方标签；不控制当前回复的语音/文字通道，也不同步 voice-send.json。",
+  "entry": "plugin.wasm",
+  "runtime": "wasm-restricted",
+  "provides": {
+    "chat.prompt@1": {
+      "mode": "enhance",
+      "scope": "all"
     },
-    {
-      "Key": "preset",
-      "Name": "使用哪套预设（留空=用文件里的 active）",
-      "Type": "string",
-      "Default": "",
-      "Description": "可填 weixiwei / irritable / adorkable / normal / gentle / cold；留空就用 voice-presets.json 里 active 的那套"
-    },
-    {
-      "Key": "voiceChanceOverride",
-      "Name": "语音概率覆盖（0-100，-1=不覆盖）",
-      "Type": "number",
-      "Default": -1,
-      "Description": "-1 时用每套预设自带的 voiceChance；填 0~100 则统一按这个概率决定这条回语音还是文字（0 = 只在明确要语音时才发）"
-    },
-    {
-      "Key": "injectTagRules",
-      "Name": "把标签规范写进提示词",
-      "Type": "boolean",
-      "Default": true,
-      "Description": "往 system prompt 追加「只能用官方 34 个音频标签」的规则，减少模型自造 [撒娇] 这类标签"
+    "chat.before_send@1": {
+      "mode": "enhance",
+      "scope": "all"
     }
-  ],
-  "ResultLabel": "语音预设",
-  "Api": 4,
-  "Kind": "message",
-  "Hooks": [
-    "chat.prompt",
-    "chat.before_send",
-    "chat.dispatched"
-  ],
-  "Permissions": [
-    "system.full"
-  ],
-  "ExecutionTimeoutMs": 20000,
-  "IntervalSeconds": 60
+  },
+  "calls": [],
+  "settingsSchema": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "title": "启用",
+        "description": "关闭后完全不干预：不注入标签规范，也不给草稿加标签。"
+      },
+      "preset": {
+        "type": "string",
+        "maxLength": 40,
+        "title": "预设",
+        "description": "内置预设：irritable / adorkable / normal / gentle / cold；留空或未知值使用 irritable。"
+      },
+      "voiceChanceOverride": {
+        "type": "integer",
+        "minimum": -1,
+        "maximum": 100,
+        "title": "语音概率覆盖（已停用）",
+        "description": "仅为旧设置迁移保留，不生效；4.3 插件接口不能决定本轮发送通道。"
+      },
+      "injectTagRules": {
+        "type": "boolean",
+        "title": "注入标签规范",
+        "description": "把 Breeze 官方语音标签规则追加到 system；关闭后不改 system。"
+      }
+    },
+    "additionalProperties": false
+  },
+  "executionTimeoutMs": 3000,
+  "dataAccess": [
+    "model.prompt"
+  ]
 }

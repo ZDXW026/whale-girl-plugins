@@ -1,18 +1,295 @@
 {
-  "Author": "WhaleGirl社区贡献",
-  "Api": 4,
-  "ExecutionTimeoutMs": 22000,
-  "Permissions": [
-    "system.full"
+  "format": "whale-plugin/1",
+  "level": 4,
+  "id": "model-router",
+  "name": "轻问路由",
+  "author": "WhaleGirl社区贡献",
+  "version": "2.1.2",
+  "minAppVersion": "4.3.0",
+  "description": "本地规则分流日常短问，支持 DeepSeek、Gemini 等渠道及主模型回退。私聊可切换 FAQ，支持 CSV 和旧问答库导入。",
+  "entry": "plugin.js",
+  "runtime": "node-full",
+  "executionTimeoutMs": 60000,
+  "provides": {
+    "chat.generate@1": {
+      "mode": "replace",
+      "scope": "all"
+    },
+    "tool.run@1": {
+      "mode": "tool",
+      "scope": "manual"
+    },
+    "chat.pre_reply@1": {
+      "mode": "gate",
+      "scope": "all"
+    }
+  },
+  "calls": [
+    "model.complete@1"
   ],
-  "Hooks": [
-    "chat.generate"
+  "dataAccess": [
+    "chat.history",
+    "model.prompt"
   ],
-  "Id": "model-router",
-  "ResultLabel": "轻量模型回复",
-  "Kind": "message",
-  "Name": "轻问路由",
-  "Version": "1.1.1",
-  "Description": "轻问路由是鲸鲸的聊天模型路由插件。它在鲸鲸决定回复后，用本地规则筛选短小、简单的消息，并将它们交给你选定的渠道。你可以用相对便宜的模型处理日常问候，把复杂任务留给能力更强的主模型。",
-  "MinAppVersion": "4.1.2"
+  "settingsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "replyMode": {
+        "type": "string",
+        "title": "回复模式",
+        "description": "chat 为聊天分流，faq 为私聊客服。",
+        "enum": [
+          "chat",
+          "faq"
+        ]
+      },
+      "faqFallback": {
+        "type": "string",
+        "title": "客服未命中回复",
+        "maxLength": 200,
+        "description": "留空使用默认客服提示。"
+      },
+      "faqMenuTtlSeconds": {
+        "type": "integer",
+        "title": "客服菜单有效期（秒）",
+        "minimum": 30,
+        "maximum": 900,
+        "description": "默认 300 秒。"
+      },
+      "lightRouting": {
+        "type": "boolean",
+        "title": "启用轻量分流",
+        "description": "默认关闭。开启后可分流日常短问。"
+      },
+      "channel": {
+        "type": "string",
+        "title": "轻量渠道",
+        "description": "Key 填在对应渠道配置区，以普通文本存储。",
+        "enum": [
+          "DeepSeek",
+          "Gemini",
+          "智谱 GLM",
+          "硅基流动",
+          "通义千问",
+          "豆包",
+          "天津大学",
+          "Ollama",
+          "OpenCode Go",
+          "自定义"
+        ]
+      },
+      "includeGroups": {
+        "type": "boolean",
+        "title": "群聊也参与轻量分流",
+        "description": "默认关闭。开启后允许群聊分流。"
+      },
+      "simpleMaxChars": {
+        "type": "integer",
+        "title": "轻量消息长度上限",
+        "description": "默认 60 字。",
+        "minimum": 2,
+        "maximum": 120
+      },
+      "lightTimeoutMs": {
+        "type": "integer",
+        "title": "轻量接口超时（毫秒）",
+        "description": "默认 4000 毫秒，超时改用主模型。",
+        "minimum": 1000,
+        "maximum": 12000
+      },
+      "deepseek": {
+        "type": "object",
+        "title": "DeepSeek",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "模型 ID",
+            "maxLength": 160,
+            "description": "留空使用 deepseek-flash。"
+          },
+          "apiKey": {
+            "type": "string",
+            "title": "API Key",
+            "maxLength": 512
+          }
+        }
+      },
+      "gemini": {
+        "type": "object",
+        "title": "Gemini",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "模型 ID",
+            "maxLength": 160,
+            "description": "留空使用 gemini-4-hydrogen。"
+          },
+          "apiKey": {
+            "type": "string",
+            "title": "API Key",
+            "maxLength": 512
+          }
+        }
+      },
+      "zhipu": {
+        "type": "object",
+        "title": "智谱 GLM",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "模型 ID",
+            "maxLength": 160,
+            "description": "留空使用 glm-4.7-flash。"
+          },
+          "apiKey": {
+            "type": "string",
+            "title": "API Key",
+            "maxLength": 512
+          }
+        }
+      },
+      "siliconflow": {
+        "type": "object",
+        "title": "硅基流动",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "模型 ID",
+            "maxLength": 160,
+            "description": "留空使用 deepseek-ai/DeepSeek-V4.1-Flash。"
+          },
+          "apiKey": {
+            "type": "string",
+            "title": "API Key",
+            "maxLength": 512
+          }
+        }
+      },
+      "qwen": {
+        "type": "object",
+        "title": "通义千问",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "模型 ID",
+            "maxLength": 160,
+            "description": "留空使用 qwen3.8-flash。"
+          },
+          "apiKey": {
+            "type": "string",
+            "title": "API Key",
+            "maxLength": 512
+          }
+        }
+      },
+      "doubao": {
+        "type": "object",
+        "title": "豆包",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "模型 ID",
+            "maxLength": 160,
+            "description": "留空使用 doubao-seed-1-8-251228。"
+          },
+          "apiKey": {
+            "type": "string",
+            "title": "API Key",
+            "maxLength": 512
+          }
+        }
+      },
+      "tju": {
+        "type": "object",
+        "title": "天津大学",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "模型 ID",
+            "maxLength": 160,
+            "description": "留空使用 tju-llm。"
+          },
+          "apiKey": {
+            "type": "string",
+            "title": "API Key",
+            "maxLength": 512
+          }
+        }
+      },
+      "ollama": {
+        "type": "object",
+        "title": "Ollama",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "模型 ID",
+            "maxLength": 160,
+            "description": "留空使用 qwen3:8b。"
+          },
+          "apiKey": {
+            "type": "string",
+            "title": "API Key",
+            "maxLength": 512
+          },
+          "baseUrl": {
+            "type": "string",
+            "title": "Base URL",
+            "maxLength": 500,
+            "description": "默认 http://127.0.0.1:11434/v1。远程服务使用 HTTPS。"
+          }
+        }
+      },
+      "opencode": {
+        "type": "object",
+        "title": "OpenCode Go",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "模型 ID",
+            "maxLength": 160,
+            "description": "留空使用 deepseek-v4.1-flash。"
+          },
+          "apiKey": {
+            "type": "string",
+            "title": "API Key",
+            "maxLength": 512
+          }
+        }
+      },
+      "custom": {
+        "type": "object",
+        "title": "自定义",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "模型 ID",
+            "maxLength": 160,
+            "description": "填写兼容接口提供的模型 ID，必填。"
+          },
+          "apiKey": {
+            "type": "string",
+            "title": "API Key",
+            "maxLength": 512
+          },
+          "baseUrl": {
+            "type": "string",
+            "title": "Base URL",
+            "maxLength": 500,
+            "description": "填写可信的 OpenAI 兼容地址。远程服务使用 HTTPS。"
+          }
+        }
+      }
+    }
+  }
 }

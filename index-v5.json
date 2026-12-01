@@ -1,0 +1,1618 @@
+[
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 4,
+      "id": "breeze-sing",
+      "name": "Breezeblue 翻唱（新协议）",
+      "author": "Mz'yuu",
+      "version": "1.1.0",
+      "minAppVersion": "4.3.0",
+      "description": "保留点歌落单、副歌渲染、队列轮询与受控原音频语音发送；聊天内点歌只在宿主已决定回复时触发，原音频由宿主配置的 cover.dataRoot 授权根安全解析。",
+      "entry": "plugin.js",
+      "runtime": "node-full",
+      "provides": {
+        "chat.pre_reply@1": {
+          "mode": "gate",
+          "scope": "all"
+        },
+        "task.tick@1": {
+          "mode": "schedule",
+          "scope": "all",
+          "intervalSeconds": 10
+        },
+        "tool.run@1": {
+          "mode": "tool",
+          "scope": "manual"
+        }
+      },
+      "calls": [
+        "message.send@1",
+        "message.sendCover@1"
+      ],
+      "settingsSchema": {
+        "type": "object",
+        "properties": {
+          "coverCli": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "cover.mjs 路径",
+            "description": "本机 whale-cover 的 CLI 入口；留空按默认位置查找。"
+          },
+          "dataDir": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "数据目录",
+            "description": "orders/work/prep-status/songs 根目录；留空用 ~/.dsh/whale-cover。"
+          },
+          "python": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Python 路径",
+            "description": "breeze-prep 使用的 Python；留空用引擎 venv 默认路径。"
+          },
+          "ffmpeg": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "ffmpeg 目录",
+            "description": "breeze-prep 使用的 ffmpeg 目录；留空自动探测。"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "seedvc"
+            ],
+            "title": "引擎",
+            "description": "翻唱引擎；当前迁移版只支持 seedvc（旧 rvc 订单不会处理）。"
+          },
+          "maxSeconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 180,
+            "title": "副歌秒数",
+            "description": "截取并翻唱的副歌长度，默认 54 秒。"
+          },
+          "onlyGroup": {
+            "type": "boolean",
+            "title": "仅群聊点歌",
+            "description": "默认 true：私聊只响应「唱」；关闭后私聊也接受点歌。"
+          },
+          "autoRender": {
+            "type": "boolean",
+            "title": "自动渲染队列",
+            "description": "默认 true：task.tick 自动起 prep/render；关闭后只保留手动工具。"
+          }
+        },
+        "additionalProperties": false
+      },
+      "executionTimeoutMs": 20000
+    },
+    "manifestSha256": "19a627192bcff10ca50059231de6d96dcc11723088499d545d7cdc13aad9a9d8",
+    "package": {
+      "path": "packages/breeze-sing-1.1.0.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/breeze-sing-1.1.0.zip",
+      "sha256": "a0210e51440963b76b4164a8b591b3ce2c5c9e46f1ad8cc9d5716fcf7337d26d",
+      "bytes": 37854
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/breeze-sing/README.md",
+        "sha256": "eb85c8774e991bb8fff5f023cc6c883de370981c5a38f6cae2515746f8000d49",
+        "bytes": 7410
+      },
+      "updatedAt": "2026-11-30T13:29:08+08:00"
+    },
+    "DiscussionIssue": 32
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 4,
+      "id": "breezeblue-sing",
+      "name": "Breezeblue 翻唱（本地发送器版，新协议）",
+      "author": "RacOrange",
+      "version": "2.1.0",
+      "minAppVersion": "4.3.0",
+      "description": "保留点歌落单、副歌渲染、队列轮询与受控原音频语音发送；聊天内点歌只在宿主已决定回复时触发，原音频由宿主配置的 cover.dataRoot 授权根安全解析。",
+      "entry": "plugin.js",
+      "runtime": "node-full",
+      "provides": {
+        "chat.pre_reply@1": {
+          "mode": "gate",
+          "scope": "all"
+        },
+        "task.tick@1": {
+          "mode": "schedule",
+          "scope": "all",
+          "intervalSeconds": 10
+        },
+        "tool.run@1": {
+          "mode": "tool",
+          "scope": "manual"
+        }
+      },
+      "calls": [
+        "message.send@1",
+        "message.sendCover@1"
+      ],
+      "settingsSchema": {
+        "type": "object",
+        "properties": {
+          "coverCli": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "cover.mjs 路径",
+            "description": "本机 whale-cover 的 CLI 入口；留空按默认位置查找。"
+          },
+          "dataDir": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "数据目录",
+            "description": "orders/work/prep-status/songs 根目录；留空用 ~/.dsh/whale-cover。"
+          },
+          "python": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Python 路径",
+            "description": "breeze-prep 使用的 Python；留空用引擎 venv 默认路径。"
+          },
+          "ffmpeg": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "ffmpeg 目录",
+            "description": "breeze-prep 使用的 ffmpeg 目录；留空自动探测。"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "seedvc"
+            ],
+            "title": "引擎",
+            "description": "翻唱引擎；当前迁移版只支持 seedvc（旧 rvc 订单不会处理）。"
+          },
+          "maxSeconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 180,
+            "title": "副歌秒数",
+            "description": "截取并翻唱的副歌长度，默认 54 秒。"
+          },
+          "onlyGroup": {
+            "type": "boolean",
+            "title": "仅群聊点歌",
+            "description": "默认 true：私聊只响应「唱」；关闭后私聊也接受点歌。"
+          },
+          "autoRender": {
+            "type": "boolean",
+            "title": "自动渲染队列",
+            "description": "默认 true：task.tick 自动起 prep/render；关闭后只保留手动工具。"
+          }
+        },
+        "additionalProperties": false
+      },
+      "executionTimeoutMs": 20000
+    },
+    "manifestSha256": "36b2b1f6ef896db26fa11a31b3a67e6820cb831096ce5e466c71f83b5c1e204b",
+    "package": {
+      "path": "packages/breezeblue-sing-2.1.0.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/breezeblue-sing-2.1.0.zip",
+      "sha256": "9e692a1b5a1d5f520d2b4fea8c17d88929cc6a2f617e7719eae7bb3f6f2b742a",
+      "bytes": 37882
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/breezeblue-sing/README.md",
+        "sha256": "eda396add74b7ca14aec780d3f4f36157ae061feb5706f9811279fc7a89cd646",
+        "bytes": 7664
+      },
+      "updatedAt": "2026-11-30T13:29:08+08:00"
+    },
+    "DiscussionIssue": 62
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 4,
+      "id": "care-plus",
+      "name": "主动搭话增强（4 级）",
+      "author": "kelin",
+      "version": "1.1.0",
+      "minAppVersion": "4.3.0",
+      "description": "保留随机沉默锚点、多目标调度、人物卡/日记话头与候选打分；运行期临时禁用官方主动搭话，停止或撤权后释放自己的 lease，并与 smart-care 共享发送去重账本。",
+      "entry": "plugin.js",
+      "runtime": "node-full",
+      "provides": {
+        "tool.run@1": {
+          "mode": "tool",
+          "scope": "manual"
+        },
+        "task.tick@1": {
+          "mode": "schedule",
+          "scope": "all",
+          "intervalSeconds": 300
+        },
+        "app.start@1": {
+          "mode": "observe",
+          "scope": "all"
+        },
+        "app.stop@1": {
+          "mode": "observe",
+          "scope": "all"
+        }
+      },
+      "calls": [
+        "persona.read@1",
+        "memory.recent@1",
+        "model.complete@1",
+        "message.send@1",
+        "care.decide@1",
+        "features.control@1"
+      ],
+      "settingsSchema": {
+        "type": "object",
+        "properties": {
+          "targets": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "目标",
+            "description": "会话 ID，逗号分隔；空则使用 care.decide@1 给出的单个目标。"
+          },
+          "windows": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "允许时段",
+            "description": "如 10:00-23:59，逗号分隔多段；空表示不限。"
+          },
+          "minIntervalMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 43200,
+            "title": "最短沉默（分钟）"
+          },
+          "maxIntervalMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 43200,
+            "title": "最长沉默（分钟）"
+          },
+          "maxPerDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "title": "每天上限"
+          },
+          "bootSilentMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440,
+            "title": "启动静默（分钟）"
+          },
+          "maxChars": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 200,
+            "title": "单句字数"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "title": "只生成不发送"
+          }
+        },
+        "additionalProperties": false
+      },
+      "executionTimeoutMs": 90000
+    },
+    "manifestSha256": "4e60442734836ef1c86722ad881b3991ff256116d264d35e507d835cbc2b7b8a",
+    "package": {
+      "path": "packages/care-plus-1.1.0.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/care-plus-1.1.0.zip",
+      "sha256": "3cecde4728ce997e9b086834a279efb3185394263acffb7db174aeeae2eece49",
+      "bytes": 28069
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/care-plus/README.md",
+        "sha256": "cabb25d80f9c2064fb3891a108b22c16cbb9f7dcb1dd0a156b76f0a499080a5f",
+        "bytes": 4107
+      },
+      "updatedAt": "2026-11-30T13:29:08+08:00"
+    },
+    "DiscussionIssue": 33
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 4,
+      "id": "codebuddy-cli-model",
+      "name": "CodeBuddy CLI 直连",
+      "author": "Grace-alan510",
+      "version": "2.0.2",
+      "minAppVersion": "4.3.0",
+      "description": "本轮回复交给本机 CodeBuddy CLI 生成；失败或跳过时用鲸鲸原模型回复。Key 只在用户本机设置里保存，不进包；默认不发送聊天历史。支持微信内发「模型」菜单切换、发「当前模型」查询、发「恢复默认模型」还原。",
+      "entry": "plugin.js",
+      "runtime": "node-full",
+      "executionTimeoutMs": 120000,
+      "provides": {
+        "chat.generate@1": {
+          "mode": "replace",
+          "scope": "all"
+        }
+      },
+      "calls": [
+        "model.complete@1"
+      ],
+      "settingsSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "apiKey": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "CodeBuddy API Key",
+            "description": "只保存在本机设置里，不随包分发"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "模型",
+            "description": "编号/别名/完整 ID；留空则用菜单选择或默认模型"
+          },
+          "cliEntry": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "CLI 入口路径",
+            "description": "留空则自动探测 npm 全局安装位置"
+          },
+          "cwd": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "CLI 工作目录",
+            "description": "留空则用用户主目录"
+          },
+          "internetEnvironment": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "联网环境变量",
+            "description": "透传给 CLI 的可选环境名"
+          },
+          "useHostSystem": {
+            "type": "boolean",
+            "title": "使用宿主 system",
+            "description": "默认开启，把鲸鲸 system prompt 交给 CLI"
+          },
+          "historyTurns": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 12,
+            "title": "携带历史轮数",
+            "description": "默认 0；开启后把最近 N 轮交给 CLI"
+          },
+          "skipPatterns": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "跳过词",
+            "description": "换行或逗号分隔；命中时交回原模型"
+          },
+          "onError": {
+            "type": "string",
+            "enum": [
+              "notify-once",
+              "fallback"
+            ],
+            "title": "失败处理",
+            "description": "notify-once 每会话提示一次，fallback 静默交回原模型"
+          },
+          "debug": {
+            "type": "boolean",
+            "title": "显示错误码",
+            "description": "默认关闭，只在提示里附加错误类别"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 115000,
+            "title": "CLI 超时",
+            "description": "默认 110000 毫秒"
+          }
+        }
+      },
+      "dataAccess": [
+        "model.prompt",
+        "chat.history"
+      ]
+    },
+    "manifestSha256": "304ff0006269fb868d615f3c871fd96fd04273630758555675f3dc0955c6e48e",
+    "package": {
+      "path": "packages/codebuddy-cli-model-2.0.2.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/codebuddy-cli-model-2.0.2.zip",
+      "sha256": "8ac5228e54f4a4ec3c9e19c99fe671655c276161ca4d3604d1ceb5d9fb0e9210",
+      "bytes": 26811
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/codebuddy-cli-model/README.md",
+        "sha256": "b31be4688a51fc2389206b7b9f5e63527413c4fb41e2f413a36135e725b43bec",
+        "bytes": 5509
+      },
+      "updatedAt": "2026-11-26T17:23:42+08:00"
+    },
+    "DiscussionIssue": 34
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 3,
+      "id": "context-notes",
+      "name": "上下文读取",
+      "author": "Xiaokun2233",
+      "version": "2.1.0",
+      "minAppVersion": "4.3.0",
+      "description": "三件事：群里刚回过一轮时压掉后续连发（12 秒内不重复接话）；回复前读最近 12 条并用独立 state 累计跨轮上下文补便签；发送前清 Markdown、压空白、拦跑飞。",
+      "entry": "plugin.wasm",
+      "runtime": "wasm-restricted",
+      "provides": {
+        "chat.pre_reply@1": {
+          "mode": "gate",
+          "scope": "all"
+        },
+        "chat.prompt@1": {
+          "mode": "enhance",
+          "scope": "all"
+        },
+        "chat.before_send@1": {
+          "mode": "enhance",
+          "scope": "all"
+        }
+      },
+      "calls": [],
+      "compat": "api3",
+      "dataAccess": [
+        "chat.history",
+        "model.prompt"
+      ]
+    },
+    "manifestSha256": "e1ca389d8da06273f4f1e53e36dafeeffaadb8f43107ae644928c44659d1305f",
+    "package": {
+      "path": "packages/context-notes-2.1.0.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/context-notes-2.1.0.zip",
+      "sha256": "3556529b4c90d9d4c68675f5a1d09d417035c85dc9d85d854d936157de4aaccf",
+      "bytes": 14085
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/context-notes/README.md",
+        "sha256": "d2b78e39b95c0e9c98b92a7919448131477b10b1de489673e15ca881607f7cc5",
+        "bytes": 2893
+      },
+      "updatedAt": "2026-11-30T18:02:14+08:00"
+    },
+    "DiscussionIssue": 35
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 2,
+      "id": "daily-digest",
+      "name": "日报便签",
+      "author": "Banan1cee",
+      "version": "2.0.0",
+      "minAppVersion": "4.3.0",
+      "description": "把「消息汇总」生成的日报整理成可直接粘贴的纯文本：标题变【】，列表变·，去掉 Markdown 符号，压掉多余空行。",
+      "entry": "plugin.wasm",
+      "runtime": "wasm-restricted",
+      "provides": {
+        "tool.run@1": {
+          "mode": "tool",
+          "scope": "manual"
+        }
+      },
+      "calls": []
+    },
+    "manifestSha256": "368f2bf5530752a76b702d7adcdca8c4285e6acc73965779403a76ec059c73a9",
+    "package": {
+      "path": "packages/daily-digest-2.0.0.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/daily-digest-2.0.0.zip",
+      "sha256": "a61bb8b7b47b80bc71723b8de824fbdb790384d9cd2ed9067570808c2f869175",
+      "bytes": 1235
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/daily-digest/README.md",
+        "sha256": "73ac87cc141e55f5a683be1604c32de6faeaf591e23f7ce84bdfa4ce6a15c4e1",
+        "bytes": 956
+      },
+      "updatedAt": "2026-11-26T17:23:42+08:00"
+    },
+    "DiscussionIssue": 36
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 3,
+      "id": "followup-window",
+      "name": "接话窗口",
+      "author": "Banan1cee",
+      "version": "2.0.0",
+      "minAppVersion": "4.3.0",
+      "description": "她回完一句后，只对刚回的那个人开一段接话窗口：最多再顺接 3 句、180 秒内有效；别人一插话立刻收口，纯捧场、叫别人、超窗口都不接。替代「被 @ 一次就谁说话都回」。",
+      "entry": "plugin.wasm",
+      "runtime": "wasm-restricted",
+      "provides": {
+        "chat.pre_reply@1": {
+          "mode": "gate",
+          "scope": "all"
+        },
+        "chat.reply@1": {
+          "mode": "enhance",
+          "scope": "all"
+        }
+      },
+      "calls": [],
+      "compat": "api3",
+      "dataAccess": []
+    },
+    "manifestSha256": "0a728accc01d7c11579f92cd034562af08cae8a71997c3df59c5c02b3d8181d9",
+    "package": {
+      "path": "packages/followup-window-2.0.0.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/followup-window-2.0.0.zip",
+      "sha256": "9bbc33914a2797d85a04ce5c6e3024f1f6babc80487c48cb59d6dfdae372a2f7",
+      "bytes": 6983
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/followup-window/README.md",
+        "sha256": "af01d47ecb8705fdcb6fadabdb1157ce54ab8768271291b06ac2a98ae5ebfac1",
+        "bytes": 2382
+      },
+      "updatedAt": "2026-11-26T17:23:42+08:00"
+    },
+    "DiscussionIssue": 39
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 3,
+      "id": "group-invite-reply",
+      "name": "群聊邀请接话",
+      "author": "WilliamsSum",
+      "version": "1.1.1",
+      "minAppVersion": "4.3.0",
+      "description": "在指定微信群中，用预先设置的完整短句邀请鲸鲸接话；3 级受限 Wasm 插件，只向宿主提出唤醒，沿用宿主的回复限制。",
+      "entry": "plugin.wasm",
+      "runtime": "wasm-restricted",
+      "provides": {
+        "chat.pre_reply@1": {
+          "mode": "gate",
+          "scope": "all"
+        }
+      },
+      "calls": [],
+      "settingsSchema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "启用邀请接话",
+            "description": "关闭后所有消息沿用宿主规则；未设置时按启用处理。"
+          },
+          "groups": {
+            "type": "string",
+            "title": "群会话 ID",
+            "description": "填写完整群会话 ID，用逗号或换行分隔。留空时不介入任何会话。",
+            "maxLength": 2000
+          },
+          "phrases": {
+            "type": "string",
+            "title": "邀请短句",
+            "description": "用逗号或换行分隔。整句匹配，允许句末附加句号、问号或叹号。",
+            "maxLength": 2000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "manifestSha256": "6f27b917a284ea7aca0af87798e7c2281a2ea9e39d56bd1c9fa5e74fc76ac0d8",
+    "package": {
+      "path": "packages/group-invite-reply-1.1.1.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/group-invite-reply-1.1.1.zip",
+      "sha256": "84e7e62e5ffda18ac99731828e9f8d930b724f6a3dbea2f4facf2aed837a80cd",
+      "bytes": 4188
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/group-invite-reply/README.md",
+        "sha256": "b0413d4e174570680fb142e56b3d7889c34a67f06f9769824fabdb3dca431333",
+        "bytes": 1805
+      },
+      "updatedAt": "2026-11-30T13:29:08+08:00"
+    },
+    "DiscussionIssue": 65
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 4,
+      "id": "model-router",
+      "name": "轻问路由",
+      "author": "WhaleGirl社区贡献",
+      "version": "2.1.2",
+      "minAppVersion": "4.3.0",
+      "description": "本地规则分流日常短问，支持 DeepSeek、Gemini 等渠道及主模型回退。私聊可切换 FAQ，支持 CSV 和旧问答库导入。",
+      "entry": "plugin.js",
+      "runtime": "node-full",
+      "executionTimeoutMs": 60000,
+      "provides": {
+        "chat.generate@1": {
+          "mode": "replace",
+          "scope": "all"
+        },
+        "tool.run@1": {
+          "mode": "tool",
+          "scope": "manual"
+        },
+        "chat.pre_reply@1": {
+          "mode": "gate",
+          "scope": "all"
+        }
+      },
+      "calls": [
+        "model.complete@1"
+      ],
+      "dataAccess": [
+        "chat.history",
+        "model.prompt"
+      ],
+      "settingsSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "replyMode": {
+            "type": "string",
+            "title": "回复模式",
+            "description": "chat 为聊天分流，faq 为私聊客服。",
+            "enum": [
+              "chat",
+              "faq"
+            ]
+          },
+          "faqFallback": {
+            "type": "string",
+            "title": "客服未命中回复",
+            "maxLength": 200,
+            "description": "留空使用默认客服提示。"
+          },
+          "faqMenuTtlSeconds": {
+            "type": "integer",
+            "title": "客服菜单有效期（秒）",
+            "minimum": 30,
+            "maximum": 900,
+            "description": "默认 300 秒。"
+          },
+          "lightRouting": {
+            "type": "boolean",
+            "title": "启用轻量分流",
+            "description": "默认关闭。开启后可分流日常短问。"
+          },
+          "channel": {
+            "type": "string",
+            "title": "轻量渠道",
+            "description": "Key 填在对应渠道配置区，以普通文本存储。",
+            "enum": [
+              "DeepSeek",
+              "Gemini",
+              "智谱 GLM",
+              "硅基流动",
+              "通义千问",
+              "豆包",
+              "天津大学",
+              "Ollama",
+              "OpenCode Go",
+              "自定义"
+            ]
+          },
+          "includeGroups": {
+            "type": "boolean",
+            "title": "群聊也参与轻量分流",
+            "description": "默认关闭。开启后允许群聊分流。"
+          },
+          "simpleMaxChars": {
+            "type": "integer",
+            "title": "轻量消息长度上限",
+            "description": "默认 60 字。",
+            "minimum": 2,
+            "maximum": 120
+          },
+          "lightTimeoutMs": {
+            "type": "integer",
+            "title": "轻量接口超时（毫秒）",
+            "description": "默认 4000 毫秒，超时改用主模型。",
+            "minimum": 1000,
+            "maximum": 12000
+          },
+          "deepseek": {
+            "type": "object",
+            "title": "DeepSeek",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "title": "模型 ID",
+                "maxLength": 160,
+                "description": "留空使用 deepseek-flash。"
+              },
+              "apiKey": {
+                "type": "string",
+                "title": "API Key",
+                "maxLength": 512
+              }
+            }
+          },
+          "gemini": {
+            "type": "object",
+            "title": "Gemini",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "title": "模型 ID",
+                "maxLength": 160,
+                "description": "留空使用 gemini-4-hydrogen。"
+              },
+              "apiKey": {
+                "type": "string",
+                "title": "API Key",
+                "maxLength": 512
+              }
+            }
+          },
+          "zhipu": {
+            "type": "object",
+            "title": "智谱 GLM",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "title": "模型 ID",
+                "maxLength": 160,
+                "description": "留空使用 glm-4.7-flash。"
+              },
+              "apiKey": {
+                "type": "string",
+                "title": "API Key",
+                "maxLength": 512
+              }
+            }
+          },
+          "siliconflow": {
+            "type": "object",
+            "title": "硅基流动",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "title": "模型 ID",
+                "maxLength": 160,
+                "description": "留空使用 deepseek-ai/DeepSeek-V4.1-Flash。"
+              },
+              "apiKey": {
+                "type": "string",
+                "title": "API Key",
+                "maxLength": 512
+              }
+            }
+          },
+          "qwen": {
+            "type": "object",
+            "title": "通义千问",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "title": "模型 ID",
+                "maxLength": 160,
+                "description": "留空使用 qwen3.8-flash。"
+              },
+              "apiKey": {
+                "type": "string",
+                "title": "API Key",
+                "maxLength": 512
+              }
+            }
+          },
+          "doubao": {
+            "type": "object",
+            "title": "豆包",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "title": "模型 ID",
+                "maxLength": 160,
+                "description": "留空使用 doubao-seed-1-8-251228。"
+              },
+              "apiKey": {
+                "type": "string",
+                "title": "API Key",
+                "maxLength": 512
+              }
+            }
+          },
+          "tju": {
+            "type": "object",
+            "title": "天津大学",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "title": "模型 ID",
+                "maxLength": 160,
+                "description": "留空使用 tju-llm。"
+              },
+              "apiKey": {
+                "type": "string",
+                "title": "API Key",
+                "maxLength": 512
+              }
+            }
+          },
+          "ollama": {
+            "type": "object",
+            "title": "Ollama",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "title": "模型 ID",
+                "maxLength": 160,
+                "description": "留空使用 qwen3:8b。"
+              },
+              "apiKey": {
+                "type": "string",
+                "title": "API Key",
+                "maxLength": 512
+              },
+              "baseUrl": {
+                "type": "string",
+                "title": "Base URL",
+                "maxLength": 500,
+                "description": "默认 http://127.0.0.1:11434/v1。远程服务使用 HTTPS。"
+              }
+            }
+          },
+          "opencode": {
+            "type": "object",
+            "title": "OpenCode Go",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "title": "模型 ID",
+                "maxLength": 160,
+                "description": "留空使用 deepseek-v4.1-flash。"
+              },
+              "apiKey": {
+                "type": "string",
+                "title": "API Key",
+                "maxLength": 512
+              }
+            }
+          },
+          "custom": {
+            "type": "object",
+            "title": "自定义",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "title": "模型 ID",
+                "maxLength": 160,
+                "description": "填写兼容接口提供的模型 ID，必填。"
+              },
+              "apiKey": {
+                "type": "string",
+                "title": "API Key",
+                "maxLength": 512
+              },
+              "baseUrl": {
+                "type": "string",
+                "title": "Base URL",
+                "maxLength": 500,
+                "description": "填写可信的 OpenAI 兼容地址。远程服务使用 HTTPS。"
+              }
+            }
+          }
+        }
+      }
+    },
+    "manifestSha256": "ffad1f1bfc6abfe1726b33b592d82c34e6eb1431d3849192345a1cf0939a15d0",
+    "package": {
+      "path": "packages/model-router-2.1.2.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/model-router-2.1.2.zip",
+      "sha256": "a69669a722144bd1827dc04bf072cc41659a402bf24afe5b8a2381c7888b4990",
+      "bytes": 36514
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/model-router/README.md",
+        "sha256": "22309064da50465e0c10008f84fde06ddac557e6589839cd80a2879a12269e3b",
+        "bytes": 10075
+      },
+      "updatedAt": "2026-12-01T15:40:39+08:00"
+    },
+    "DiscussionIssue": 67
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 4,
+      "id": "notes",
+      "name": "随手记",
+      "author": "zh-hang",
+      "version": "2.0.2",
+      "minAppVersion": "4.3.0",
+      "description": "本地随手记：/record 记录并自动归类，/read 按时间、类别、关键词或编号读回，/delete 软删除并支持 undo，/whoami 查看宿主字段。记录按发送者隔离，只写插件自己的数据目录；超长内容分段经宿主发送通道排队补发，不保证立即送达。",
+      "entry": "plugin.js",
+      "runtime": "node-full",
+      "executionTimeoutMs": 20000,
+      "provides": {
+        "chat.generate@1": {
+          "mode": "replace",
+          "scope": "all"
+        }
+      },
+      "calls": [
+        "message.send@1",
+        "model.complete@1"
+      ],
+      "settingsSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "noteDir": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "笔记目录",
+            "description": "插件数据目录下的相对目录，默认 note"
+          },
+          "readLimit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "title": "每次读取条数",
+            "description": "默认 10"
+          },
+          "maxItemChars": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 20000,
+            "title": "单条上限",
+            "description": "单条记录最多多少字，默认 5000"
+          },
+          "allowDelete": {
+            "type": "boolean",
+            "title": "允许删除",
+            "description": "关闭后 /delete 拒绝执行，默认开"
+          },
+          "chunkChars": {
+            "type": "integer",
+            "minimum": 300,
+            "maximum": 12000,
+            "title": "分段字数",
+            "description": "一条消息装多少字，默认 1500"
+          },
+          "autoSend": {
+            "type": "boolean",
+            "title": "超长自动补发",
+            "description": "关闭后只回第一段并给翻页提示"
+          }
+        }
+      },
+      "dataAccess": [
+        "model.prompt",
+        "chat.history"
+      ]
+    },
+    "manifestSha256": "459616f8482e1e6d61c2a0aa38c8c13d3b029d20a30d13210b5ce0935d0bc093",
+    "package": {
+      "path": "packages/notes-2.0.2.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/notes-2.0.2.zip",
+      "sha256": "cae7f98817fb1c1832edca48b2ce18c7155f39422bd9c4b7b4ffefeff9da3913",
+      "bytes": 31394
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/notes/README.md",
+        "sha256": "5f274b113bafdf27fb52c0be364eb701525f91087e37647a18877ea78392f16c",
+        "bytes": 4153
+      },
+      "updatedAt": "2026-11-26T17:23:42+08:00"
+    },
+    "DiscussionIssue": 40
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 3,
+      "id": "quiet-group",
+      "name": "群聊安静模式",
+      "author": "WilliamsSum",
+      "version": "1.2.0",
+      "minAppVersion": "4.3.0",
+      "description": "在指定微信群拦截普通消息的自动回复，保留明确 @ 机器人和引用回复机器人；3 级受限 Wasm 插件，不联网、不发送消息。群名单留空时沿用宿主规则。",
+      "entry": "plugin.wasm",
+      "runtime": "wasm-restricted",
+      "provides": {
+        "chat.pre_reply@1": {
+          "mode": "gate",
+          "scope": "all"
+        }
+      },
+      "calls": [],
+      "settingsSchema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "string",
+            "title": "启用安静模式的群 ID",
+            "description": "填写微信会话 ID，以逗号分隔；留空表示所有会话沿用宿主规则。",
+            "maxLength": 2000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "manifestSha256": "3966a8ff6b5ab283fd8546abb1aedf4cef323f349d8bc6433842e0d06936c626",
+    "package": {
+      "path": "packages/quiet-group-1.2.0.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/quiet-group-1.2.0.zip",
+      "sha256": "9b3843a67652fc2236dacb384dd89badd19684c1ad1c4c12e3addf1a2b2043db",
+      "bytes": 3523
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/quiet-group/README.md",
+        "sha256": "00bb5ca5e89f6d75f8264eef9fdb924ce618a6413e6f8bb019acf6cdc6e1e687",
+        "bytes": 3479
+      },
+      "updatedAt": "2026-11-30T13:29:08+08:00"
+    },
+    "DiscussionIssue": 63
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 4,
+      "id": "ruiping",
+      "name": "锐评",
+      "author": "Peelorange233",
+      "version": "2.0.2",
+      "minAppVersion": "4.3.0",
+      "description": "先检索事实，再用金句或暴论锐评真实事件；4 级 Node 插件。新协议不再提供搜索渠道/attempts/dateFilter/thinking 元数据，chat.search 与 chat.generate 的 replace 为独占模式；生成失败无法交回宿主，详见 README。",
+      "entry": "plugin.js",
+      "runtime": "node-full",
+      "provides": {
+        "chat.search@1": {
+          "mode": "replace",
+          "scope": "all"
+        },
+        "chat.pre_reply@1": {
+          "mode": "gate",
+          "scope": "all"
+        },
+        "chat.generate@1": {
+          "mode": "replace",
+          "scope": "all"
+        },
+        "tool.run@1": {
+          "mode": "tool",
+          "scope": "manual"
+        }
+      },
+      "calls": [
+        "search.query@1",
+        "model.complete@1"
+      ],
+      "settingsSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "金句",
+              "暴论"
+            ],
+            "title": "锐评模式",
+            "description": "金句偏短句结论；暴论偏强判断。"
+          },
+          "maxChars": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 120,
+            "title": "正文上限",
+            "description": "锐评正文最多多少个汉字。"
+          },
+          "facts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4,
+            "title": "事实条数",
+            "description": "最多保留几条经核对的事实。"
+          },
+          "minItems": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "title": "最少资料条数",
+            "description": "检索结果少于此数时不锐评。"
+          },
+          "freshness": {
+            "type": "string",
+            "enum": [
+              "",
+              "today",
+              "yesterday",
+              "week",
+              "month",
+              "year"
+            ],
+            "title": "时效",
+            "description": "搜索时效；空字符串表示不限定。"
+          },
+          "timeZone": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "时区",
+            "description": "解析昨天/今天等日期时使用的 IANA 时区。"
+          },
+          "inChat": {
+            "type": "boolean",
+            "title": "聊天内启用",
+            "description": "关闭后聊天搜索/生成/前置闸都不处理，只保留手动工具。"
+          },
+          "wake": {
+            "type": "boolean",
+            "title": "未被点名也接话",
+            "description": "群聊未被 @ 时，命中锐评关键词由前置闸返回 wake。"
+          },
+          "showSources": {
+            "type": "boolean",
+            "title": "显示来源",
+            "description": "在回复末尾附来源标题与链接。"
+          },
+          "evidenceItems": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "title": "证据条数",
+            "description": "生成时最多取几条检索结果作为证据。"
+          },
+          "searchTimeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 30000,
+            "title": "检索超时",
+            "description": "单次 search.query@1 的超时时间（毫秒）。"
+          },
+          "modelMaxTokens": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 4000,
+            "title": "模型 token 上限",
+            "description": "单次 model.complete@1 的 maxTokens。"
+          },
+          "keywords": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "触发关键词",
+            "description": "逗号或空白分隔，默认锐评、暴论。"
+          }
+        },
+        "additionalProperties": false
+      },
+      "executionTimeoutMs": 90000
+    },
+    "manifestSha256": "6a98abfb936a574197080c9c3cf5c2a665f212a84676ac8b92a4e99f0f9307f4",
+    "package": {
+      "path": "packages/ruiping-2.0.2.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/ruiping-2.0.2.zip",
+      "sha256": "3f9ab1fcbf0ef83ecf65b0c1fee1f94b149876bb4f8500b89b3ec415dd03820a",
+      "bytes": 41040
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/ruiping/README.md",
+        "sha256": "a63c04ca1300a201fd919f538c527b3350139648f79ae08d06711bb0cb8cb3ef",
+        "bytes": 9174
+      },
+      "updatedAt": "2026-11-26T17:23:42+08:00"
+    },
+    "DiscussionIssue": 41
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 4,
+      "id": "smart-care",
+      "name": "智能搭话（新协议版）",
+      "author": "Jy-Levent",
+      "version": "2.1.0",
+      "minAppVersion": "4.3.0",
+      "description": "保留点名搭话、搜索增强、定时主动搭话与被无视生气；care.decide 传入最近活跃会话，并与 care-plus 共用发送去重账本。官方 care 的完整软压仍受宿主能力边界限制。",
+      "entry": "plugin.js",
+      "runtime": "node-full",
+      "provides": {
+        "task.tick@1": {
+          "mode": "schedule",
+          "scope": "all",
+          "intervalSeconds": 60
+        },
+        "chat.pre_reply@1": {
+          "mode": "gate",
+          "scope": "all"
+        },
+        "chat.prompt@1": {
+          "mode": "enhance",
+          "scope": "all"
+        },
+        "chat.search@1": {
+          "mode": "replace",
+          "scope": "all"
+        }
+      },
+      "calls": [
+        "care.decide@1",
+        "contacts.list@1",
+        "persona.read@1",
+        "model.complete@1",
+        "message.send@1",
+        "search.query@1"
+      ],
+      "settingsSchema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "启用",
+            "description": "关闭后插件完全不干预。"
+          },
+          "minIntervalMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440,
+            "title": "搜索最小间隔（分钟）",
+            "description": "两次搜索增强之间的最短间隔，默认 30。"
+          },
+          "maxPerHour": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "title": "每小时搜索上限",
+            "description": "限制联网预算，默认 4。"
+          },
+          "careInterestChance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "带兴趣话题的概率",
+            "description": "点名/定时搭话使用兴趣话题的百分比，默认 90。"
+          },
+          "autoCare": {
+            "type": "boolean",
+            "title": "接管定时主动搭话",
+            "description": "按宿主 care 配置的窗口/白名单/频率主动搭话；默认开。"
+          },
+          "angryEnabled": {
+            "type": "boolean",
+            "title": "被无视会生气",
+            "description": "连续被无视后按等级生气；默认开。"
+          },
+          "ignoreThreshold": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "title": "连续几次没回才生气",
+            "description": "默认 2。"
+          },
+          "ignoreWindowMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 240,
+            "title": "多久没回算被无视（分钟）",
+            "description": "默认 20。"
+          },
+          "outboundGapMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 240,
+            "title": "搭话/生气间隔（分钟）",
+            "description": "两类主动消息的最小间隔，默认 10。"
+          },
+          "angryStartDelayMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 720,
+            "title": "生气触发延迟（分钟）",
+            "description": "达到阈值后还要沉默多久才发第一句，默认 30。"
+          },
+          "angryLevelUpMinutes": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 720,
+            "title": "生气升级间隔（分钟）",
+            "description": "每级间隔，默认 60。"
+          },
+          "interestWords": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "兴趣词（逗号分隔）",
+            "description": "旧版从 persona.customPrompt 自动提取；新 persona.read 不返回 customPrompt，改为显式填写。"
+          }
+        },
+        "additionalProperties": false
+      },
+      "executionTimeoutMs": 45000,
+      "dataAccess": [
+        "model.prompt"
+      ]
+    },
+    "manifestSha256": "c20a47380cfe40cb48e4479aa05859730e9d3807a124dfa33ca12731091c2765",
+    "package": {
+      "path": "packages/smart-care-2.1.0.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/smart-care-2.1.0.zip",
+      "sha256": "e692e31184078f4625e23309976c3a9382f543c8b9a977ec764e1fc88e49a3f1",
+      "bytes": 33680
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/smart-care/README.md",
+        "sha256": "0660b97fc196ad961a05e674879770349196a4757f3a1c856e2700b509cca129",
+        "bytes": 4179
+      },
+      "updatedAt": "2026-11-30T13:29:08+08:00"
+    },
+    "DiscussionIssue": 43
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 1,
+      "id": "text-counter",
+      "name": "文本工具箱",
+      "author": "Banan1cee",
+      "version": "2.0.0",
+      "minAppVersion": "4.3.0",
+      "description": "统计输入文本的 UTF-8 字节数。适合检查文本体积。",
+      "entry": "plugin.wasm",
+      "runtime": "wasm-restricted",
+      "provides": {
+        "tool.run@1": {
+          "mode": "tool",
+          "scope": "manual"
+        }
+      },
+      "calls": []
+    },
+    "manifestSha256": "46ccd3dcdeab41cc6729dff227b8d1fd3666532874322467cdf638b8b3d3fbfd",
+    "package": {
+      "path": "packages/text-counter-2.0.0.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/text-counter-2.0.0.zip",
+      "sha256": "4e660e8aa1e27fbd9fb9626f4da5e5490d7e2d46da04486ee098aa08c006d4c4",
+      "bytes": 705
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/text-counter/README.md",
+        "sha256": "f6865b497f0e95fc52620481721d3d8fa54b200c974ef34d1b0ca4eb444f7c37",
+        "bytes": 798
+      },
+      "updatedAt": "2026-11-26T17:23:42+08:00"
+    },
+    "DiscussionIssue": 44
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 3,
+      "id": "voice-tone",
+      "name": "语音语气",
+      "author": "Jy-Levent",
+      "version": "2.1.0",
+      "minAppVersion": "4.3.0",
+      "description": "在 4.3 受限 Wasm 环境中注入 Breeze 语音标签规范，并在用户明确要求语音时按内置预设给草稿加官方标签；不控制当前回复的语音/文字通道，也不同步 voice-send.json。",
+      "entry": "plugin.wasm",
+      "runtime": "wasm-restricted",
+      "provides": {
+        "chat.prompt@1": {
+          "mode": "enhance",
+          "scope": "all"
+        },
+        "chat.before_send@1": {
+          "mode": "enhance",
+          "scope": "all"
+        }
+      },
+      "calls": [],
+      "settingsSchema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "启用",
+            "description": "关闭后完全不干预：不注入标签规范，也不给草稿加标签。"
+          },
+          "preset": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "预设",
+            "description": "内置预设：irritable / adorkable / normal / gentle / cold；留空或未知值使用 irritable。"
+          },
+          "voiceChanceOverride": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 100,
+            "title": "语音概率覆盖（已停用）",
+            "description": "仅为旧设置迁移保留，不生效；4.3 插件接口不能决定本轮发送通道。"
+          },
+          "injectTagRules": {
+            "type": "boolean",
+            "title": "注入标签规范",
+            "description": "把 Breeze 官方语音标签规则追加到 system；关闭后不改 system。"
+          }
+        },
+        "additionalProperties": false
+      },
+      "executionTimeoutMs": 3000,
+      "dataAccess": [
+        "model.prompt"
+      ]
+    },
+    "manifestSha256": "569ee085ce1389bef169c3c1488c4bf268c4939cf6e3dd43eee9047e643d3756",
+    "package": {
+      "path": "packages/voice-tone-2.1.0.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/voice-tone-2.1.0.zip",
+      "sha256": "f4f2d1a4db2ba4534bca565d7a5f58e4b0b4426f77bdfba342d3e5e20bb85952",
+      "bytes": 15386
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/voice-tone/README.md",
+        "sha256": "f45229aed97caff9ad91195d16bfbff63b71c475e1a49f28c6a9a7bb2a162141",
+        "bytes": 6360
+      },
+      "updatedAt": "2026-11-30T13:29:08+08:00"
+    },
+    "DiscussionIssue": 45
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 4,
+      "id": "whale-dsh-bridge",
+      "name": "DSH 桥接",
+      "author": "LFrs-Cyberpunk",
+      "version": "2.0.2",
+      "minAppVersion": "4.3.0",
+      "description": "把本轮回复转给本机 DSH 生成；未连通、无文本或出错时自动交回鲸鲸原模型，不会不回消息。人设默认使用鲸鲸本轮 system；只访问设置里的 DSH 地址，失败原因写到插件数据目录便于排查。",
+      "entry": "plugin.js",
+      "runtime": "node-full",
+      "executionTimeoutMs": 60000,
+      "provides": {
+        "chat.generate@1": {
+          "mode": "replace",
+          "scope": "all"
+        }
+      },
+      "calls": [
+        "model.complete@1"
+      ],
+      "settingsSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "DSH 地址",
+            "description": "默认 http://127.0.0.1:57321；只把消息发到这个地址"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "桥接令牌",
+            "description": "DSH 侧要求的 Bearer token；为空时不转发"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 55000,
+            "title": "超时",
+            "description": "毫秒，默认 40000"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "启用桥接",
+            "description": "关闭时全部交回鲸鲸原模型"
+          },
+          "personaSource": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "人设来源",
+            "description": "whale=使用本轮 system；custom=由 DSH 侧决定"
+          }
+        }
+      },
+      "dataAccess": [
+        "model.prompt",
+        "chat.history"
+      ]
+    },
+    "manifestSha256": "673aaf5d6ee4185088181d02cd57c57b4d32d69705ed46435de08bfa29959144",
+    "package": {
+      "path": "packages/whale-dsh-bridge-2.0.2.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/whale-dsh-bridge-2.0.2.zip",
+      "sha256": "153d0591704dedf9e8e3e44ffeaf243d5d07abb6582b6b9e08dec8d19e39fa25",
+      "bytes": 9617
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/whale-dsh-bridge/README.md",
+        "sha256": "1651d923e4598b1829aa0c82437975174db490f03d5ef554df3b7db561960fb3",
+        "bytes": 4193
+      },
+      "updatedAt": "2026-11-26T17:23:42+08:00"
+    },
+    "DiscussionIssue": 46
+  },
+  {
+    "manifest": {
+      "format": "whale-plugin/1",
+      "level": 4,
+      "id": "xmding",
+      "name": "小咪叮（4 级）",
+      "author": "atroy",
+      "version": "2.0.2",
+      "minAppVersion": "4.3.0",
+      "description": "按会话 ID 或联系人名称发送文字或语音意图，支持 dryRun 与联系人搜索；新协议不再支持图片、回执查询和独立监听转发。",
+      "entry": "plugin.js",
+      "runtime": "node-full",
+      "provides": {
+        "tool.run@1": {
+          "mode": "tool",
+          "scope": "manual"
+        }
+      },
+      "calls": [
+        "contacts.list@1",
+        "message.send@1"
+      ],
+      "settingsSchema": {
+        "type": "object",
+        "properties": {
+          "keepNewline": {
+            "type": "boolean",
+            "title": "保留换行",
+            "description": "旧版默认把换行替换成 VT 以绕过旧发送器；新协议不保证该行为，默认原样发送。"
+          }
+        },
+        "additionalProperties": false
+      },
+      "executionTimeoutMs": 45000
+    },
+    "manifestSha256": "4767029e41b3d037f2df656292ae1b7444d5b54fdb2d9080b4a6afbd8a6fdb50",
+    "package": {
+      "path": "packages/xmding-2.0.2.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/xmding-2.0.2.zip",
+      "sha256": "aaffbd9354df13729c94c08e56b8a3375bb89e4ee654bf34673af4b2412fa47f",
+      "bytes": 9306
+    },
+    "display": {
+      "readme": {
+        "path": "plugins/xmding/README.md",
+        "sha256": "1b20d2d60fe4010468dd3e3632b7205754cd6f3b50b67aef53928559176ce0f4",
+        "bytes": 4447
+      },
+      "updatedAt": "2026-11-26T17:23:42+08:00"
+    },
+    "DiscussionIssue": 47
+  }
+]

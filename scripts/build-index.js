@@ -8,10 +8,10 @@
  * 现在作者只需要提交两样东西：
  *   plugins/<id>/plugin.json   插件清单
  *   packages/<id>-<version>.zip  固定版本的安装包
- * 目录（index.json / index-v2.json / index-v3.json / index-personas.json）由这个脚本生成。
+ * 仅生成人设 index-personas.json 与 whale-plugin/1 的 index-v5.json；旧可执行目录冻结。
  *
  * 用法：
- *   node scripts/build-index.js              # 写入仓库根目录的四个目录文件
+ *   node scripts/build-index.js              # 写入仓库根目录的两个当前目录文件
  *   node scripts/build-index.js --out <dir>  # 写到别处（PR 校验用，不动工作区）
  *   node scripts/build-index.js --check      # 只检查目录是否与源码同步，漂移则退出码 1
  */
@@ -19,6 +19,9 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
+const v5 = require('./v5');
+const { readZip } = require('./zip');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -29,6 +32,8 @@ function stripBom(text) {
 const PREFIX = 'https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/';
 const PERSONA = 'index-personas.json';
 const BY_API = { 1: 'index.json', 2: 'index-v2.json', 3: 'index-v3.json', 4: 'index-v4.json' };
+const V5_INDEX = v5.V5_INDEX;
+const MAX_PACKAGE_BYTES = 16 * 1024 * 1024;
 
 function readJson(file) {
   return JSON.parse(stripBom(fs.readFileSync(file, 'utf8')));
@@ -43,54 +48,57 @@ function catalogFor(manifest) {
   return BY_API[manifest.Api] || null;
 }
 
+function versionKey(value) {
+  return String(value).split('.').map((part) => Number(part) || 0);
+}
+
+function compareVersions(left, right) {
+  const a = versionKey(left);
+  const b = versionKey(right);
+  return a.reduce((acc, part, index) => acc || part - (b[index] || 0), 0);
+}
+
+function manifestFromPackage(file) {
+  const entries = readZip(fs.readFileSync(file), { maxEntries: 2, maxBytes: MAX_PACKAGE_BYTES });
+  const manifests = entries.filter((entry) => entry.name === 'plugin.json');
+  if (manifests.length !== 1) throw new Error(`${path.basename(file)} 必须包含唯一的 plugin.json`);
+  return JSON.parse(stripBom(manifests[0].data.toString('utf8')));
+}
+
+function provenanceBindsPlugin(file, manifest) {
+  let proof;
+  try {
+    proof = readJson(file);
+  } catch (error) {
+    console.warn(`跳过 provenance/${path.basename(file)}：JSON 解析失败（${error.message}）`);
+    return false;
+  }
+  const sourcePath = proof && proof.source && proof.source.path;
+  return sourcePath === manifest.Id || sourcePath === `plugins/${manifest.Id}`;
+}
+
 /** 扫描 plugins/ + packages/，返回 { 目录文件名: [条目...] } */
-function collect(root = ROOT) {
-  const out = { [BY_API[1]]: [], [BY_API[2]]: [], [BY_API[3]]: [], [BY_API[4]]: [], [PERSONA]: [] };
-  const discussionsFile = path.join(root, 'discussion-issues.json');
-  const discussions = fs.existsSync(discussionsFile) ? readJson(discussionsFile) : {};
-  if (!discussions || Array.isArray(discussions) || typeof discussions !== 'object'
-      || Object.entries(discussions).some(([id, issue]) => !/^[a-z][a-z0-9-]{0,47}$/.test(id)
-        || !Number.isInteger(issue) || issue <= 0 || issue > 2147483647)
-      || new Set(Object.values(discussions)).size !== Object.keys(discussions).length) {
-    throw new Error('discussion-issues.json 需要为每个插件指定不同的正整数 Issue 编号');
-  }
-  const pluginsDir = path.join(root, 'plugins');
-  const packagesDir = path.join(root, 'packages');
-  if (!fs.existsSync(pluginsDir)) return out;
-
-  for (const name of fs.readdirSync(pluginsDir).sort()) {
-    const manifestFile = path.join(pluginsDir, name, 'plugin.json');
-    if (!fs.existsSync(manifestFile)) continue;
-    let manifest;
-    try {
-      manifest = readJson(manifestFile);
-    } catch (error) {
-      console.warn(`跳过 plugins/${name}：plugin.json 解析失败（${error.message}）`);
-      continue;
-    }
-    const catalog = catalogFor(manifest);
-    if (!catalog) {
-      console.warn(`跳过 plugins/${name}：Api=${manifest.Api} Kind=${manifest.Kind} 没有对应目录`);
-      continue;
-    }
-    const zipName = `${manifest.Id}-${manifest.Version}.zip`;
-    const zipFile = path.join(packagesDir, zipName);
-    if (!fs.existsSync(zipFile)) {
-      // 没有对应 ZIP 视为草稿，不上架，也不报错（作者可以先提源码）。
-      continue;
-    }
-    out[catalog].push({
-      ...manifest,
+function collect(root = ROOT, options = {}) {
+  if (options.legacyOnly) throw new Error('旧协议目录已冻结，不再生成旧包目录');
+  const out = { [PERSONA]: [], [V5_INDEX]: v5.collectV5(root) };
+  const plugins = path.join(root, 'plugins');
+  if (!fs.existsSync(plugins)) return out;
+  const mappingFile = path.join(root, 'discussion-issues.json');
+  const discussions = fs.existsSync(mappingFile) ? readJson(mappingFile) : {};
+  for (const name of fs.readdirSync(plugins).sort()) {
+    const source = path.join(plugins, name, 'plugin.json');
+    if (!fs.existsSync(source)) continue;
+    const manifest = readJson(source);
+    // 人设是独立纯数据格式，不作为旧可执行插件重新上架。
+    if (manifest.Api !== 1 || manifest.Kind !== 'persona') continue;
+    const zipFile = path.join(root, 'packages', `${manifest.Id}-${manifest.Version}.zip`);
+    if (!fs.existsSync(zipFile)) continue;
+    if (!isDeepStrictEqual(manifestFromPackage(zipFile), manifest))
+      throw new Error(`plugins/${name} 与安装包清单不一致`);
+    out[PERSONA].push({ ...manifest,
       ...(Object.hasOwn(discussions, manifest.Id) ? { DiscussionIssue: discussions[manifest.Id] } : {}),
-      Download: PREFIX + zipName,
-      Sha256: sha256(zipFile),
-    });
+      Download: PREFIX + path.basename(zipFile), Sha256: sha256(zipFile) });
   }
-
-  const versionKey = (value) => String(value).split('.').map((part) => Number(part) || 0);
-  const compare = (a, b) => String(a.Id).localeCompare(String(b.Id))
-    || versionKey(a.Version).reduce((acc, part, index) => acc || part - (versionKey(b.Version)[index] || 0), 0);
-  for (const key of Object.keys(out)) out[key].sort(compare);
   return out;
 }
 
@@ -99,10 +107,13 @@ function serialize(list) {
 }
 
 function main(argv) {
+  const rootIndex = argv.indexOf('--root');
+  const root = rootIndex >= 0 ? path.resolve(argv[rootIndex + 1]) : ROOT;
   const outIndex = argv.indexOf('--out');
-  const outDir = outIndex >= 0 ? path.resolve(argv[outIndex + 1]) : ROOT;
+  const outDir = outIndex >= 0 ? path.resolve(argv[outIndex + 1]) : root;
   const check = argv.includes('--check');
-  const catalogs = collect();
+  const legacyOnly = argv.includes('--legacy-only');
+  const catalogs = collect(root, { legacyOnly });
 
   let drift = [];
   for (const [file, list] of Object.entries(catalogs)) {
@@ -131,4 +142,4 @@ function main(argv) {
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
 
-module.exports = { collect, serialize, PREFIX, BY_API, PERSONA };
+module.exports = { collect, serialize, PREFIX, BY_API, PERSONA, V5_INDEX };

@@ -90,7 +90,8 @@ class AuditTests(unittest.TestCase):
         catalog = 'index-personas.json' if persona else 'index-v3.json'
         (self.root / catalog).write_text(json.dumps([entry]), encoding='utf-8')
         proof = {'publisher': {'login': 'example', 'id': 123},
-                 'source': {'repository': 'example/plugin', 'commit': 'a' * 40, 'path': 'src'}}
+                 'source': {'repository': 'example/plugin', 'commit': 'a' * 40,
+                            'path': 'plugins/sample'}}
         (self.root / 'provenance/sample-1.0.0.json').write_text(json.dumps(proof), encoding='utf-8')
         return entry
 
@@ -178,7 +179,50 @@ class AuditTests(unittest.TestCase):
         entry = self.package()
         responses = [{'id': 123}, {'owner': {'id': 123}}, {'tree': []}]
         with patch.object(audit, 'api', side_effect=responses):
-            with self.assertRaisesRegex(ValueError, 'source commit/path not found'):
+            with self.assertRaisesRegex(ValueError, 'source plugin manifest not found'):
+                audit.provenance(self.root, entry, True)
+
+    def test_provenance_source_path_must_bind_to_plugin_id(self):
+        entry = self.package()
+        proof_file = self.root / 'provenance/sample-1.0.0.json'
+        proof = json.loads(proof_file.read_text(encoding='utf-8'))
+        proof['source']['path'] = 'plugins/other-plugin'
+        proof_file.write_text(json.dumps(proof), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'source.path must bind to plugins/sample'):
+            audit.provenance(self.root, entry, False)
+
+    def test_online_provenance_binds_package_manifest_to_source_manifest(self):
+        entry = self.package()
+        package = self.root / 'packages/sample-1.0.0.zip'
+        with ZipFile(package) as archive:
+            manifest = archive.read('plugin.json')
+        proof = json.loads((self.root / 'provenance/sample-1.0.0.json').read_text(encoding='utf-8'))
+        responses = [
+            {'id': 123},
+            {'owner': {'id': 123}},
+            {'tree': [{'type': 'blob', 'path': proof['source']['path'] + '/plugin.json'}]},
+        ]
+        with patch.object(audit, 'api', side_effect=responses), \
+                patch.object(audit, 'fetch', return_value=manifest) as fetch:
+            result = audit.provenance(self.root, entry, True)
+        self.assertEqual(result['packageSha256'], entry['Sha256'])
+        self.assertEqual(result['manifestSha256'], hashlib.sha256(manifest).hexdigest())
+        self.assertEqual(result['packagePath'], 'packages/sample-1.0.0.zip')
+        self.assertEqual(fetch.call_args.args[0],
+                         'https://raw.githubusercontent.com/example/plugin/' + 'a' * 40
+                         + '/plugins/sample/plugin.json')
+
+    def test_online_provenance_rejects_source_manifest_different_from_package(self):
+        entry = self.package()
+        proof = json.loads((self.root / 'provenance/sample-1.0.0.json').read_text(encoding='utf-8'))
+        responses = [
+            {'id': 123},
+            {'owner': {'id': 123}},
+            {'tree': [{'type': 'blob', 'path': proof['source']['path'] + '/plugin.json'}]},
+        ]
+        with patch.object(audit, 'api', side_effect=responses), \
+                patch.object(audit, 'fetch', return_value=b'{}'):
+            with self.assertRaisesRegex(ValueError, 'source plugin manifest differs'):
                 audit.provenance(self.root, entry, True)
 
     def test_duplicate_keys_and_path_traversal_are_rejected(self):
@@ -198,6 +242,69 @@ class AuditTests(unittest.TestCase):
             (base / 'packages/sample-1.0.0.zip').write_bytes(b'old package')
             with self.assertRaisesRegex(ValueError, 'cannot be changed'):
                 audit.ensure_immutable(self.root, base)
+
+    def _published_base(self, names):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        base = Path(temporary.name)
+        (base / 'packages').mkdir()
+        (base / 'provenance').mkdir()
+        # ensure_immutable 还会读 base 目录做版本/署名比较，缺目录会被判成清单缺失。
+        for name in audit.CATALOG_NAMES:
+            (base / name).write_text('[]', encoding='utf-8')
+        for name in names:
+            (base / 'packages' / name).write_bytes(b'published')
+            (base / 'provenance' / (name[:-len('.zip')] + '.json')).write_text('{}', encoding='utf-8')
+        return base
+
+    def test_unreferenced_old_package_and_orphan_provenance_can_be_deleted(self):
+        self.package()  # 候选只引用 sample-1.0.0
+        base = self._published_base(['old-1.0.0.zip'])
+        audit.ensure_immutable(self.root, base)
+
+    def test_package_still_referenced_cannot_be_deleted(self):
+        self.package()
+        base = self._published_base(['sample-1.0.0.zip'])
+        (self.root / 'packages/sample-1.0.0.zip').unlink()
+        with self.assertRaisesRegex(ValueError, 'cannot be deleted'):
+            audit.ensure_immutable(self.root, base)
+
+    def test_provenance_of_a_present_package_cannot_be_deleted(self):
+        self.package()
+        base = self._published_base(['sample-1.0.0.zip'])
+        # 包本身必须与 base 逐字节一致，才轮得到 provenance 的删除判定。
+        (base / 'packages/sample-1.0.0.zip').write_bytes(
+            (self.root / 'packages/sample-1.0.0.zip').read_bytes())
+        (self.root / 'provenance/sample-1.0.0.json').unlink()
+        with self.assertRaisesRegex(ValueError, 'cannot be deleted'):
+            audit.ensure_immutable(self.root, base)
+
+    def test_generate_catalogs_skips_v5_sources_and_keeps_legacy_catalogs(self):
+        legacy_manifest = {'Id': 'legacy-plugin', 'Version': '1.2.3', 'Api': 3,
+                           'Kind': 'message', 'Name': 'Legacy'}
+        v5_manifest = {'format': 'whale-plugin/1', 'id': 'v5-plugin',
+                       'version': '2.0.0', 'level': 3}
+        for plugin_id, manifest in (('legacy-plugin', legacy_manifest), ('v5-plugin', v5_manifest)):
+            source = self.root / 'plugins' / plugin_id
+            source.mkdir(parents=True)
+            (source / 'plugin.json').write_text(json.dumps(manifest), encoding='utf-8')
+
+        package = self.root / 'packages/legacy-plugin-1.2.3.zip'
+        package.write_bytes(b'legacy package')
+        audit.generate_catalogs(self.root)
+
+        legacy_catalog = json.loads((self.root / 'index-v3.json').read_text(encoding='utf-8'))
+        self.assertEqual([entry['Id'] for entry in legacy_catalog], ['legacy-plugin'])
+        self.assertEqual(legacy_catalog[0]['Sha256'], hashlib.sha256(package.read_bytes()).hexdigest())
+        for name in audit.CATALOG_NAMES:
+            entries = json.loads((self.root / name).read_text(encoding='utf-8'))
+            self.assertNotIn('v5-plugin', [entry.get('Id') or entry.get('id') for entry in entries])
+
+        (self.root / 'plugins/unknown/plugin.json').parent.mkdir(parents=True)
+        (self.root / 'plugins/unknown/plugin.json').write_text(
+            json.dumps({'format': 'unknown/1', 'id': 'unknown'}), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'unsupported source Api'):
+            audit.generate_catalogs(self.root)
 
     def test_snapshot_never_downloads_or_executes_candidate_scripts(self):
         tree = {'tree': [{'path': 'install.ps1', 'type': 'blob', 'mode': '100644', 'size': 5},

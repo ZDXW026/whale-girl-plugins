@@ -156,5 +156,29 @@ const runText = (text, chatType = 'group') => run({ ...beforeBase, message: { ch
   report(runText('   ') === undefined, 'before_send · 空白文本不动');
 }
 
+// ---- chat.pre_reply：合批闸门 ----
+{
+  const pre = (state, chatType = 'group', now = NOW) => run({
+    api: 3, hook: 'chat.pre_reply',
+    message: { chatType, senderId: 'wxid_a', text: '在吗' },
+    now, state, settings: {}, decision: 'wake', text: '',
+  }).action;
+
+  report(pre({ ra: NOW - 3000 }) === 'skip', 'pre_reply · 12 秒内回过 → skip');
+  report(pre({ ra: NOW - 20000 }) === 'pass', 'pre_reply · 超过 12 秒 → pass');
+  report(pre({}) === 'pass', 'pre_reply · 没有历史记录 → pass');
+  report(pre({ ra: NOW - 3000 }, 'private') === 'pass', 'pre_reply · 私聊不压');
+}
+
+// before_send 要顺手记下「刚回过」，供下一轮 pre_reply 判断
+{
+  const out = run({
+    api: 3, hook: 'chat.before_send',
+    message: { chatType: 'group', senderId: 'wxid_a' },
+    now: NOW, state: {}, settings: {}, decision: 'reply', text: '好。',
+  });
+  report(out.state && out.state.ra === NOW, 'before_send · 写出 ra 时间戳', JSON.stringify(out.state));
+}
+
 console.log(bad ? `\n${bad} 项失败` : '\n全部通过');
 process.exit(bad ? 1 : 0);
