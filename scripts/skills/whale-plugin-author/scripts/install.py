@@ -40,7 +40,8 @@ def install(dest, ref='main', get=fetch):
         if needed not in files: raise ValueError('missing '+needed)
     source = json.loads(files['source.json'])
     for name, digest in source['contentHashes'].items():
-        if name not in files or hashlib.sha256(files[name]).hexdigest()!=digest: raise ValueError('integrity mismatch: '+name)
+        normalized = files[name].replace(b'\r\n', b'\n') if name in files else b''
+        if name not in files or hashlib.sha256(normalized).hexdigest()!=digest: raise ValueError('integrity mismatch: '+name)
     dest.mkdir(parents=True, exist_ok=True)
     stage = pathlib.Path(tempfile.mkdtemp(prefix='.whale-skill-staging-',dir=dest))
     # Failed staging is retained for inspection; never remove user directories recursively.

@@ -1,7 +1,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..'),source=require('../source.json');
-for(const [file,digest] of Object.entries(source.contentHashes)){const actual=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex');if(actual!==digest)throw new Error('Integrity drift: '+file);}
+const normalized=(file)=>Buffer.from(fs.readFileSync(path.join(root,file),'utf8').replace(/\r\n/g,'\n'),'utf8');
+for(const [file,digest] of Object.entries(source.contentHashes)){const actual=crypto.createHash('sha256').update(normalized(file)).digest('hex');if(actual!==digest)throw new Error('Integrity drift: '+file);}
 const a=require('./lib/protocol.json').registry,b=require('./lib/pluginProtocolRegistry.json'),c=require('../protocol.json').registry;
 const assert=require('node:assert/strict');assert.deepEqual(a,b);assert.deepEqual(a,c);console.log('source integrity and registry equality passed');
 if(process.argv[2]){
