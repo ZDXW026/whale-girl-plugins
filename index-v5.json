@@ -445,12 +445,16 @@
       "id": "context-notes",
       "name": "上下文读取",
       "author": "Xiaokun2233",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "minAppVersion": "4.3.0",
-      "description": "两个环节：回复前读最近 12 条并用独立 state 累计跨轮上下文，补一张便签（谁在连发、有没有问题没答、第几次找你）；发送前清掉 Markdown、压缩空白、拦住跑飞的长回复。",
+      "description": "三件事：群里刚回过一轮时压掉后续连发（12 秒内不重复接话）；回复前读最近 12 条并用独立 state 累计跨轮上下文补便签；发送前清 Markdown、压空白、拦跑飞。",
       "entry": "plugin.wasm",
       "runtime": "wasm-restricted",
       "provides": {
+        "chat.pre_reply@1": {
+          "mode": "gate",
+          "scope": "all"
+        },
         "chat.prompt@1": {
           "mode": "enhance",
           "scope": "all"
@@ -467,20 +471,20 @@
         "model.prompt"
       ]
     },
-    "manifestSha256": "efe16dc686b8a3bef83d1424b0f823a99ee78a3aa78ec8505e8e5577f681d587",
+    "manifestSha256": "e1ca389d8da06273f4f1e53e36dafeeffaadb8f43107ae644928c44659d1305f",
     "package": {
-      "path": "packages/context-notes-2.0.0.zip",
-      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/context-notes-2.0.0.zip",
-      "sha256": "a3776e66340d96e69517cdf6a4e2384fd91d5bac69f91aaa4a63c49822e3943b",
-      "bytes": 13660
+      "path": "packages/context-notes-2.1.0.zip",
+      "download": "https://raw.githubusercontent.com/Banan1cee/whale-girl-plugins/main/packages/context-notes-2.1.0.zip",
+      "sha256": "3556529b4c90d9d4c68675f5a1d09d417035c85dc9d85d854d936157de4aaccf",
+      "bytes": 14085
     },
     "display": {
       "readme": {
         "path": "plugins/context-notes/README.md",
-        "sha256": "17e95cc000dc62ccfdcfdca76feb5b3f70d3eafc18ffbfe9c02a7de1be5bdc9f",
-        "bytes": 2342
+        "sha256": "d2b78e39b95c0e9c98b92a7919448131477b10b1de489673e15ca881607f7cc5",
+        "bytes": 2893
       },
-      "updatedAt": "2026-11-26T17:23:42+08:00"
+      "updatedAt": "2026-11-30T18:02:14+08:00"
     },
     "DiscussionIssue": 35
   },
