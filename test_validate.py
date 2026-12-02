@@ -867,5 +867,13 @@ class V5Tests(unittest.TestCase):
                 self.write_index([])
 
 
+class ProtocolSourceTests(unittest.TestCase):
+    def test_protocol_snapshot_hash_uses_ci_canonical_serialization(self):
+        for relative in ['protocol.json', 'scripts/skills/whale-plugin-author/protocol.json']:
+            document = json.loads((HERE / relative).read_text(encoding='utf-8'))
+            canonical = (json.dumps(document['registry'], ensure_ascii=False, indent=2) + '\n').encode('utf-8')
+            self.assertEqual(document['_source']['sha256'], sha(canonical), relative)
+
+
 if __name__ == '__main__':
     unittest.main()

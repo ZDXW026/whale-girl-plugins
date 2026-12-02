@@ -3,7 +3,7 @@
     "repo": "https://github.com/Banan1cee/whale_girl",
     "commit": "2c34002f68d03670b74e54786b30f86fd0ad2ae7",
     "path": "src/services/pluginProtocolRegistry.json",
-    "sha256": "5dbf021d2414660bde2a9396a0b5d3eb92cbada52e355445ca14a1d089d39312",
+    "sha256": "95fd52c1d1a95eebfff4846ec06dec38c305cbe1a3295ec4ccefc5bbf71e7b78",
     "copiedAt": "2026-12-02",
     "commitNote": "Synced to host PR #258 (4.3.0 dev): level 4 Node agent tools, explicit per-plugin settings consent, 10s Node budget, 24-character tool keys (full names capped at 64). Fixed-image gate is still pinned to 00c6053 and has NOT been re-verified for this protocol; see docs/gengwiki-integration.md."
   },
