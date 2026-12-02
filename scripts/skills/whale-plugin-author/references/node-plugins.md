@@ -16,7 +16,7 @@ exports.providers = {
 };
 ```
 
-对应清单需要声明 `tool.run@1: { "mode": "tool", "scope": "manual" }` 和 `calls: ["status.read@1"]`。完整示例见 [tool-node](../examples/whale-plugin-v5/tool-node/)。每个 handler 的输入、输出和上下文以注册表及固定运行时为准，不能沿用其他协议的字段。
+对应清单需要声明 `tool.run@1: { "mode": "tool", "scope": "manual" }` 和 `calls: ["status.read@1"]`。完整示例见 [tool-node](../../../../examples/whale-plugin-v5/tool-node/)。每个 handler 的输入、输出和上下文以注册表及固定运行时为准，不能沿用其他协议的字段。
 
 在 `protocol.json` 中先看 `registry.calls[能力]` 的 `inputSchema` / `outputSchema`，再查 `registry.schemas` 对应定义。`host.call` 的第二参数是该 schema 要求的对象。多字段、缺字段、未声明调用、被禁用能力或超时都可能失败，代码应处理错误并返回合法输出。
 

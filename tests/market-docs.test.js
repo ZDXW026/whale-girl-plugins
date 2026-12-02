@@ -10,28 +10,23 @@ const read = name => fs.readFileSync(path.join(root, name), 'utf8').replace(/\r\
 const walk = directory => fs.readdirSync(path.join(root, directory), { withFileTypes: true })
   .flatMap(item => item.isDirectory() ? walk(`${directory}/${item.name}`)
     : item.name.endsWith('.md') ? [`${directory}/${item.name}`] : []);
+const skillRoot = 'scripts/skills/whale-plugin-author';
+const skillRefs = walk(`${skillRoot}/references`);
 const docs = ['README.md', 'AGENTS.md', '.github/pull_request_template.md',
-  ...walk('docs'), ...walk('examples'), ...walk('security'), ...walk('plugins')];
+  ...skillRefs, ...walk('examples'), ...walk('security'), ...walk('plugins')];
 const registry = JSON.parse(read('protocol.json')).registry;
 
 test('创作、适配、投稿与 Node 指南各有入口', () => {
   for (const name of ['authoring', 'adaptation', 'submission', 'node-plugins']) {
-    assert.match(read(`docs/${name}.md`), /whale-plugin\/1/);
-    assert.ok(read('README.md').includes(`docs/${name}.md`), name);
-    assert.ok(read('AGENTS.md').includes(`docs/${name}.md`), name);
-  }
-});
-
-test('docs 下每篇长期文档都有 README 或 AGENTS 入口', () => {
-  for (const name of walk('docs')) {
-    const link = name.replace(/^docs\//, 'docs/');
-    assert.ok(read('README.md').includes(link) || read('AGENTS.md').includes(link),
-      `${name} 没有长期入口；一次性发布说明不要放进 docs/`);
+    const file = `${skillRoot}/references/${name}.md`;
+    assert.match(read(file), /whale-plugin\/1/);
+    assert.ok(read('README.md').includes(file), name);
+    assert.ok(read('AGENTS.md').includes(file), name);
   }
 });
 
 test('全部现行及归档入口不再教授历史 API 投稿', () => {
-  for (const name of docs.filter(name => name !== 'README.md')) {
+  for (const name of docs.filter(name => name !== 'README.md' && !name.endsWith('/protocol.md'))) {
     const text = read(name);
     assert.doesNotMatch(text, /\bApi\s+[1-4]\b/i, name);
     assert.doesNotMatch(text, /docs\/api4\.md|legacy-catalog\.md|PENDING_REAL_IMAGE/, name);
@@ -51,7 +46,7 @@ test('本地 Markdown 链接均指向存在的文件或目录', () => {
 });
 
 test('作者指南的 JSON 清单来自当前注册表约束', () => {
-  const blocks = [...read('docs/authoring.md').matchAll(/```json\n([\s\S]*?)```/g)];
+  const blocks = [...read('scripts/skills/whale-plugin-author/references/authoring.md').matchAll(/```json\n([\s\S]*?)```/g)];
   const manifests = blocks.flatMap(block => { try { return [JSON.parse(block[1])]; } catch { return []; } })
     .filter(value => value && value.format === 'whale-plugin/1');
   assert.ok(manifests.length >= 1);
@@ -70,7 +65,7 @@ test('作者指南的 JSON 清单来自当前注册表约束', () => {
 });
 
 test('打包自检不再要求先生成相同版本的 ZIP', () => {
-  for (const name of ['README.md', 'AGENTS.md', 'docs/authoring.md', 'docs/submission.md', 'examples/whale-plugin-v5/README.md']) {
+  for (const name of ['README.md', 'AGENTS.md', 'scripts/skills/whale-plugin-author/references/authoring.md', 'scripts/skills/whale-plugin-author/references/submission.md', 'examples/whale-plugin-v5/README.md']) {
     for (const match of read(name).matchAll(/```(?:bash|powershell)?\n([\s\S]*?)```/g)) {
       assert.doesNotMatch(match[1], /node scripts\/package\.js[^\n]*\n\s*node scripts\/submit\.js/, name);
     }

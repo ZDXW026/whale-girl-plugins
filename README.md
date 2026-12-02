@@ -24,7 +24,7 @@
 | `validate.py`                                                      | 目录与安装包的静态校验器，`index-v5.json` 也在校验范围内                    |
 | `security/`                                                        | 分级检测、隔离运行与溯源工具                                          |
 
-`index-v5.json` 由 `scripts/build-index.js` 从 `plugins/` 和 `packages/` 生成，任何人都不手改目录文件。创作、适配和投稿分别见 [作者指南](docs/authoring.md)、[适配检查](docs/adaptation.md) 和 [投稿指南](docs/submission.md)。
+`index-v5.json` 由 `scripts/build-index.js` 从 `plugins/` 和 `packages/` 生成，任何人都不手改目录文件。创作、适配和投稿分别见 [作者指南](scripts/skills/whale-plugin-author/references/authoring.md)、[适配检查](scripts/skills/whale-plugin-author/references/adaptation.md) 和 [投稿指南](scripts/skills/whale-plugin-author/references/submission.md)。
 
 ## 2. whale-plugin/1：等级与包结构
 
@@ -110,7 +110,7 @@ python validate.py                            # 校验工作区已有目录；�
 - API 4 JavaScript 完整权限插件保留在 `index-v4.json`，当时使用 `system.full` 与 Hooks，不能直接当作当前 4 级清单。
 - `plugins/<id>/legacy/` 保存归档实现，安装包与追溯记录保持原样；完整历史教程可通过 Git 历史查看，不作为现行投稿指引。
 - 相同 ID 可保留历史频道并新增当前 v5 包，但不同内容不能共用一个版本 ZIP；不能覆盖或删除已发布包。
-- 历史包保留不代表完成 4.3 适配。新包必须按当前等级、provides/calls、数据授权和行为测试独立验收，见 [适配验收表](docs/plugin-parity.md)。
+- 历史包保留不代表完成 4.3 适配。新包必须按当前等级、provides/calls、数据授权和行为测试独立验收，见 [适配验收表](scripts/skills/whale-plugin-author/references/plugin-parity.md)。
 
 <a id="人设包"></a>
 
@@ -122,8 +122,8 @@ python validate.py                            # 校验工作区已有目录；�
 
 | 想知道 | 去哪看 |
 | --- | --- |
-| 市场内创作、适配和投稿 | [创作](docs/authoring.md) · [适配](docs/adaptation.md) · [投稿](docs/submission.md) |
-| 4 级 Node 调用与权限 | [Node 指南](docs/node-plugins.md) |
+| 市场内创作、适配和投稿 | [创作](scripts/skills/whale-plugin-author/references/authoring.md) · [适配](scripts/skills/whale-plugin-author/references/adaptation.md) · [投稿](scripts/skills/whale-plugin-author/references/submission.md) |
+| 4 级 Node 调用与权限 | [Node 指南](scripts/skills/whale-plugin-author/references/node-plugins.md) |
 | 宿主作者配方（Node/Wasm/主题） | [宿主仓库·插件作者入门](https://github.com/Banan1cee/whale_girl/blob/main/docs/插件作者入门.md) |
 | 协议细节、能力表与失败码 | [宿主仓库·插件协议](https://github.com/Banan1cee/whale_girl/blob/main/docs/插件协议.md) |
 | whale-plugin/1 最小示例 | [`examples/whale-plugin-v5/`](examples/whale-plugin-v5/) |

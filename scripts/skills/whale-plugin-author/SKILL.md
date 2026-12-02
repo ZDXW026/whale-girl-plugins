@@ -23,6 +23,7 @@ description: 制作、测试、打包鲸鲸 whale-plugin/1 的 0–4 级插件�
 - [Agent 查询工具](references/agent-tools.md)：2 级受限 Wasm 与 4 级 Node 的 `agent.tool@1` 清单、授权边界和模板。
 - [制作与测试](references/workflow.md)：独立命令、源码构建、字段查询、排错和交付。
 - [市场与安装](references/market.md)：skill 安装、投稿、CI、审核、上架与更新。
+- [创作指南](references/authoring.md)、[4 级 Node](references/node-plugins.md)、[适配检查](references/adaptation.md)、[投稿指南](references/submission.md) 与 [适配验收表](references/plugin-parity.md)：市场维护和投稿说明统一放在 skill 内，不再在仓库 `docs/` 维护副本。
 
 不要凭记忆写字段或固定能力数量。通过 `protocol.json` 查询 provider/call 对应的 schema；未登记就不支持。
 

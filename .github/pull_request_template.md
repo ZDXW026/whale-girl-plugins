@@ -23,4 +23,4 @@
 - [ ] 不手改 `index*.json`，不为当前插件新增 provenance 或作者签名文件。
 - [ ] 授权拒绝、停用、取消和外部依赖失败已有测试；未试装的部分如实注明。
 
-创作、适配与投稿细节见 [投稿指南](../docs/submission.md)。人设包独立格式见根 README。
+创作、适配与投稿细节见 [投稿指南](../scripts/skills/whale-plugin-author/references/submission.md)。人设包独立格式见根 README。

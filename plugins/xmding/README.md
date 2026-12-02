@@ -41,6 +41,6 @@
 
 ## 创作与适配参考
 
-- `host.call(名称, 输入对象)` 的声明与调用见 [Node 指南](../../docs/node-plugins.md)。本插件使用 `contacts.list@1` 与 `message.send@1`；完整输入输出以根 `protocol.json` 的 calls/schemas 为准。
-- `task.tick@1`、设置 schema 和等级选择见 [作者指南](../../docs/authoring.md)，不要沿用其他调用上下文。
-- 新版本以 [适配检查](../../docs/adaptation.md) 逐项验证行为，使用 [投稿指南](../../docs/submission.md) 的单次打包自检。`queued` 只表示队列受理，不是实际送达。
+- `host.call(名称, 输入对象)` 的声明与调用见 [Node 指南](../../scripts/skills/whale-plugin-author/references/node-plugins.md)。本插件使用 `contacts.list@1` 与 `message.send@1`；完整输入输出以根 `protocol.json` 的 calls/schemas 为准。
+- `task.tick@1`、设置 schema 和等级选择见 [作者指南](../../scripts/skills/whale-plugin-author/references/authoring.md)，不要沿用其他调用上下文。
+- 新版本以 [适配检查](../../scripts/skills/whale-plugin-author/references/adaptation.md) 逐项验证行为，使用 [投稿指南](../../scripts/skills/whale-plugin-author/references/submission.md) 的单次打包自检。`queued` 只表示队列受理，不是实际送达。

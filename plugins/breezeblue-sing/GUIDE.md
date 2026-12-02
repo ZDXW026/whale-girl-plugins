@@ -27,4 +27,4 @@
 - 原音频授权失败时检查宿主信任根、coverId 与成品索引，不要改成传任意路径。
 - 结果不确定时先核对微信，避免重复发送。真实 CLI、GPU、模型和微信行为不在市场合成隔离验证范围内。
 
-二次创作见 [作者指南](../../docs/authoring.md)、[Node 调用](../../docs/node-plugins.md) 与 [适配检查](../../docs/adaptation.md)。
+二次创作见 [作者指南](../../scripts/skills/whale-plugin-author/references/authoring.md)、[Node 调用](../../scripts/skills/whale-plugin-author/references/node-plugins.md) 与 [适配检查](../../scripts/skills/whale-plugin-author/references/adaptation.md)。
