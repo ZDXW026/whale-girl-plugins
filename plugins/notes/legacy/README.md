@@ -6,9 +6,9 @@
 
 面向鲸鲸 4.3，请使用 `whale-plugin/1` 并依次阅读：
 
-- [创作指南](../../../scripts/skills/whale-plugin-author/references/authoring.md)：选择等级、清单、扩展点与设置。
-- [适配检查](../../../scripts/skills/whale-plugin-author/references/adaptation.md)：输入输出、授权、状态和功能缺口。
-- [投稿指南](../../../scripts/skills/whale-plugin-author/references/submission.md)：单次自检、固定版本 ZIP 和 PR。
+- [创作指南](../../../docs/authoring.md)：选择等级、清单、扩展点与设置。
+- [适配检查](../../../docs/adaptation.md)：输入输出、授权、状态和功能缺口。
+- [投稿指南](../../../docs/submission.md)：单次自检、固定版本 ZIP 和 PR。
 - [当前示例](../../../examples/whale-plugin-v5/README.md)：可复制主题与 Node 项目。
 
 历史兼容说明仅在 [根 README](../../../README.md#历史兼容说明) 集中保留。不要覆盖已发布包、修改历史哈希或手改目录。

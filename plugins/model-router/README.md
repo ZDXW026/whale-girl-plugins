@@ -106,4 +106,4 @@ refund-time,退款多久到账,多久到账,退款|到账,一般需要三个工�
 
 在市场仓库根目录运行 `node --test plugins/model-router/tests/router.test.js` 以及 `node scripts/submit.js plugins/model-router`。ZIP 根目录应只有 `plugin.json`、`plugin.js`。README 和测试留在源码目录中，市场索引、包哈希由 CI 生成。
 
-另有宿主集成测试。将 `WHALE_ROUTER_HOST_SOURCE` 指向鲸鲸 4.3 源码或程序目录，将 `WHALE_ROUTER_UNPACKED_ZIP` 指向解压后的安装包目录，然后运行 `node --test plugins/model-router/tests/host.test.js`。测试从实际 4.3 聊天入口验证普通问候、引用回退、FAQ 菜单唤醒与一次性编号。主模型使用替身，轻量端使用回环地址上的模拟接口。真实模型可用性及微信送达需另行验证。 [市场投稿指南](https://github.com/Banan1cee/whale-girl-plugins/blob/main/scripts/skills/whale-plugin-author/references/submission.md)
+另有宿主集成测试。将 `WHALE_ROUTER_HOST_SOURCE` 指向鲸鲸 4.3 源码或程序目录，将 `WHALE_ROUTER_UNPACKED_ZIP` 指向解压后的安装包目录，然后运行 `node --test plugins/model-router/tests/host.test.js`。测试从实际 4.3 聊天入口验证普通问候、引用回退、FAQ 菜单唤醒与一次性编号。主模型使用替身，轻量端使用回环地址上的模拟接口。真实模型可用性及微信送达需另行验证。 [市场投稿指南](https://github.com/Banan1cee/whale-girl-plugins/blob/main/docs/submission.md)
