@@ -532,9 +532,9 @@ def _bounds_ok(prop, value):
 
 
 def _check_agent_tools(manifest, registry, where):
-    """2 级只读 Agent 工具：只校验清单声明，不执行插件，也不改变授权语义。
+    """2/4 级查询 Agent 工具：只校验清单声明，不执行插件，也不改变授权语义。
 
-    与宿主 Node/C# 同一套规则：必须 2 级受限 Wasm、声明 agent.tool@1（mode=tool/scope=agent）、
+    与宿主 Node/C# 同一套规则：必须 2 级受限 Wasm 或 4 级 Node、声明 agent.tool@1（mode=tool/scope=agent）、
     calls 为空、不得声明 compat/dataAccess；参数 schema 复用 settingsSchema 的通用校验。
     """
     policy = registry.get('agentTools')
@@ -545,19 +545,19 @@ def _check_agent_tools(manifest, registry, where):
         return
     provider = provides.get(policy['capability'])
     check(declared and isinstance(manifest.get('agentTools'), dict)
-          and manifest.get('level') == policy['level']
-          and manifest.get('runtime') == 'wasm-restricted'
+          and manifest.get('level') in policy.get('levels', [policy['level']])
+          and manifest.get('runtime') == registry['levels'][str(manifest.get('level'))]['runtime']
           and 'compat' not in manifest and 'dataAccess' not in manifest
           and isinstance(manifest.get('calls'), list) and not manifest['calls']
           and isinstance(provider, dict) and provider.get('mode') == 'tool' and provider.get('scope') == 'agent',
-          f'{where}.agentTools: agent tools need level 2 wasm-restricted, agent.tool@1 and no calls/compat/dataAccess')
+          f'{where}.agentTools: agent tools need level 2 or 4, agent.tool@1 and no calls/compat/dataAccess')
     tools = manifest['agentTools']
     check(0 < len(tools) <= policy['maxPerPlugin'], f'{where}.agentTools: 1-{policy["maxPerPlugin"]} tools are supported')
     key_pattern = re.compile(policy['keyPattern'])
     annotations = registry['settingsSchema'].get('annotations') or {}
     forbidden = annotations.get('forbiddenRanges') or []
     for key, tool in tools.items():
-        check(isinstance(key, str) and bool(key_pattern.fullmatch(key)),
+        check(isinstance(key, str) and bool(key_pattern.fullmatch(key)) and len(f'plugin_{manifest["id"]}_{key}') <= 64,
               f'{where}.agentTools: invalid tool key {key!r}')
         check(isinstance(tool, dict) and set(tool) == {'description', 'parameters'},
               f'{where}.agentTools.{key}: exactly description and parameters are required')

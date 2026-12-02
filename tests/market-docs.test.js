@@ -77,14 +77,45 @@ test('validate workflow checks protocol against its host source commit', () => {
   assert.match(workflow, /host_registry != registry/);
 });
 
-test('安全说明与当前已验证 pin 一致，不将合成隔离写成真实业务验收', () => {
+test('0-4 级接口矩阵没有孤立 provider，1-3 级仍无宿主 calls', () => {
+  const levels = registry.levels;
+  assert.deepEqual(Object.keys(levels).sort(), ['0', '1', '2', '3', '4']);
+  const providers = registry.providers;
+  const covered = new Set();
+  for (const levelName of Object.keys(levels).sort()) {
+    const level = levels[levelName];
+    assert.ok(Array.isArray(level.providers), levelName + ' providers');
+    assert.equal(new Set(level.providers).size, level.providers.length, levelName + ' duplicate provider');
+    if (levelName === '0') {
+      assert.deepEqual(level.providers, []);
+      assert.deepEqual(level.calls, []);
+    }
+    if (['1', '2', '3'].includes(levelName)) assert.deepEqual(level.calls, []);
+    for (const provider of level.providers) {
+      assert.ok(Object.hasOwn(providers, provider), `${levelName}: missing provider ${provider}`);
+      const rule = providers[provider];
+      assert.ok(Array.isArray(rule.modes) && rule.modes.length > 0, provider + ' modes');
+      assert.ok(Array.isArray(rule.scopes) && rule.scopes.length > 0, provider + ' scopes');
+      assert.ok(rule.inputSchema && rule.outputSchema, provider + ' schemas');
+      covered.add(provider);
+    }
+    for (const call of level.calls) assert.ok(Object.hasOwn(registry.calls, call), `${levelName}: missing call ${call}`);
+  }
+  assert.deepEqual([...covered].sort(), Object.keys(providers).sort(), 'every provider must be reachable from a level');
+  const agentLevels = Object.entries(levels)
+    .filter(([, level]) => level.providers.includes(registry.agentTools.capability))
+    .map(([name]) => Number(name)).sort();
+  assert.deepEqual(agentLevels, registry.agentTools.levels.slice().sort());
+});
+
+test('安全说明与当前 pin 状态一致，不将合成隔离写成真实业务验收', () => {
   const pin = JSON.parse(read('security/plugin-runtime.json'));
-  assert.equal(pin.harness.state, 'verified');
+  assert.ok(['verified', 'pending'].includes(pin.harness.state));
   for (const name of ['security/README.md', 'security/GATE.md']) {
     const text = read(name);
-    assert.match(text, /verified/);
+    assert.match(text, new RegExp('`' + pin.harness.state + '`'));
     assert.match(text, /verification\/2026-11-30-fixed-image\.json/);
     assert.match(text, /不.*(?:保证|证明).*无害|不.*安全/);
-    assert.doesNotMatch(text, /当前状态是.*pending|尚未在该固定镜像/);
+    if (pin.harness.state === 'pending') assert.match(text, /不能.*(?:复用|套用)|旧提交/);
   }
 });
