@@ -384,6 +384,16 @@ class V5Tests(unittest.TestCase):
         self.publish_ok(manifest(tools=good), wasm_run_only())
         self.assertEqual(validate(self.root), 1)
 
+    def test_node_agent_tool_manifest_is_accepted(self):
+        manifest = base_manifest(level=4, provides={'agent.tool@1': {'mode': 'tool', 'scope': 'agent'}}, calls=[],
+                                 agentTools={'search_memes': {'description': '查询梗词条', 'parameters': {
+                                     'type': 'object', 'additionalProperties': False, 'required': ['q'],
+                                     'properties': {'q': {'type': 'string', 'maxLength': 80}}}}})
+        self.publish_ok(manifest, "exports.providers = {'agent.tool@1': () => ({text:'ok'})};\n")
+        self.assertEqual(validate(self.root), 1)
+        manifest['calls'] = ['status.read@1']
+        self.assert_rejected(manifest, "exports.providers = {};\n", pattern='no calls/compat/dataAccess')
+
     def test_agent_tool_manifest_rejections(self):
         def tool(**overrides):
             payload = {
@@ -424,11 +434,11 @@ class V5Tests(unittest.TestCase):
                 'properties': {'term': {'type': 'string', 'maxLength': 4, 'enum': ['abcdefghij']}}})}),
              'invalid enum'),
             # 声明了 agentTools 却没有 agent.tool@1 提供者：必须拒绝，否则装到宿主才发现。
-            (base_manifest(level=2, agentTools={'word': tool()}), 'agent tools need level 2'),
+            (base_manifest(level=2, agentTools={'word': tool()}), 'agent tools need level 2 or 4'),
             # 工具数量超过 protocol.json 的 maxPerPlugin。
             (manifest(tools={f'tool{index}': tool() for index in range(5)}), 'tools are supported'),
-            # 4 级 Node 插件不能声明只读 Agent 工具。
-            (base_manifest(agentTools={'word': tool()}), 'agent tools need level 2'),
+            # 4 级 Node 插件也必须声明 agent.tool@1 提供者。
+            (base_manifest(agentTools={'word': tool()}), 'agent tools need level 2 or 4'),
         ]
         for manifest_case, pattern in cases:
             with self.subTest(pattern=pattern):

@@ -76,7 +76,7 @@ exports.providers = {
 
 ### 2 级只读 Agent 工具
 
-2 级受限 Wasm 插件可以让聊天模型调用只读工具：`provides` 声明 `agent.tool@1`（`mode: "tool"`、`scope: "agent"`），清单再写 `agentTools`：
+2 级受限 Wasm 与 4 级 Node 插件可以让聊天模型调用查询工具：`provides` 声明 `agent.tool@1`（`mode: "tool"`、`scope: "agent"`），清单再写 `agentTools`：
 
 ```json
 "agentTools": {
@@ -92,9 +92,9 @@ exports.providers = {
 }
 ```
 
-- 每个插件最多 4 个工具，键名须匹配 `^[a-z][a-z0-9]{0,7}$`；`description` 非空、最多 480 字节。
+- 每个插件最多 4 个工具，键名须匹配 `^[a-z][a-z0-9_]{0,23}$`（完整 `plugin_<id>_<key>` 最长 64 字符）；`description` 非空、最多 480 字节。
 - `parameters` 是宿主校验的参数 schema：最多 8 个参数，参数名 `^[a-zA-Z][a-zA-Z0-9_]{0,31}$`，类型只用 `string` / `integer` / `number` / `boolean`，不能嵌套对象或数组；字符串参数必须写 `maxLength`（≤512），`enum` 最多 8 项。
-- 声明 `agentTools` 时 `calls` 必须为空，不得声明 `compat` / `dataAccess`，等级必须是 2。用户在插件授权之外还要按插件 ID 单独同意；工具只接收校验后的参数，不接触宿主接口或聊天状态。
+- 声明 `agentTools` 时 `calls` 必须为空，不得声明 `compat` / `dataAccess`，等级必须是 2 或 4。2 级保持按插件 ID 单独同意；4 级须在 settingsSchema 提供布尔字段 `allowAgentQueries`（缺省关闭），保存为 true 且宿主联网、聊天工具均开启才公布工具。4 级仍需完整权限确认，并非只读沙箱。工具只接收校验后的参数；Node 上下文另提供自己的 settings（可含 Key），不得回显给模型。2 级超时 3 秒，4 级 10 秒，输出统一最多 4096 字节。
 
 ## 设置与用户说明
 
