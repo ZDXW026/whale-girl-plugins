@@ -111,10 +111,12 @@ test('0-4 级接口矩阵没有孤立 provider，1-3 级仍无宿主 calls', () 
 test('安全说明与当前 pin 状态一致，不将合成隔离写成真实业务验收', () => {
   const pin = JSON.parse(read('security/plugin-runtime.json'));
   assert.ok(['verified', 'pending'].includes(pin.harness.state));
+  const record = pin.verification && pin.verification.bootstrap_record;
+  if (pin.harness.state === 'verified') assert.match(record || '', /^security\/verification\/.+\.json$/);
   for (const name of ['security/README.md', 'security/GATE.md']) {
     const text = read(name);
     assert.match(text, new RegExp('`' + pin.harness.state + '`'));
-    assert.match(text, /verification\/2026-11-30-fixed-image\.json/);
+    if (record) assert.ok(text.includes(record.replace(/^security\//, '')), name + ' must cite ' + record);
     assert.match(text, /不.*(?:保证|证明).*无害|不.*安全/);
     if (pin.harness.state === 'pending') assert.match(text, /不能.*(?:复用|套用)|旧提交/);
   }

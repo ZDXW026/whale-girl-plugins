@@ -18,9 +18,9 @@ PR 目标为 `Banan1cee/whale-girl-plugins:main`，只提交插件源码目录�
 
 0 级主题没有执行体，只做静态校验。隔离不可用、pin 无效、输出格式或哈希不符都会拒绝通过，不以空报告替代检测。PR 检查不会签署正式包；`security-selftest` 是检查器开发回归，不能替代正式门禁。
 
-## 固定运行时候选
+## 已验证的固定运行时
 
-`plugin-runtime.json` 现在固定宿主候选提交 `2c34002f68d03670b74e54786b30f86fd0ad2ae7`、依赖文件哈希、适配器 SHA-256 及容器镜像摘要，并包含 4 级 `agent.tool@1` 的逐工具直调覆盖。当前 `harness.state` 为 `pending`，必须在固定镜像中重新验证后才能改为 `verified`。2026-11-30 的[验证证据](verification/2026-11-30-fixed-image.json)只属于旧提交 `00c6053f19dd7670c5d2860b0222a735d40db9b5`，不能套用到此 pin 或新包。
+`plugin-runtime.json` 固定宿主提交 `2c34002f68d03670b74e54786b30f86fd0ad2ae7`、依赖文件哈希、适配器 SHA-256 及容器镜像摘要，并包含 4 级 `agent.tool@1` 的逐工具直调覆盖。当前 `harness.state` 为 `verified`。2026-12-02 已在固定镜像验证全部 18 个可执行条目，覆盖 1–4 级和梗 Wiki 1.0.0，记录见[验证证据](verification/2026-12-02-fixed-image.json)。2026-11-30 的记录只属于旧提交 `00c6053f19dd7670c5d2860b0222a735d40db9b5`，已被本 pin 取代。
 
 检测覆盖 schema、超时、取消、授权撤销及状态等合成用例，不连接真实微信、模型或外部 CLI。4 级在用户机器上仍有完整系统权限；有限输入、同 UID 的候选与适配器及容器边界不能证明代码无害，认证输出也不等于完整的敌对进程隔离。详细架构见 [GATE.md](GATE.md)。
 

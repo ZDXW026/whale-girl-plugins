@@ -5,7 +5,7 @@
     "path": "src/services/pluginProtocolRegistry.json",
     "sha256": "95fd52c1d1a95eebfff4846ec06dec38c305cbe1a3295ec4ccefc5bbf71e7b78",
     "copiedAt": "2026-12-02",
-    "commitNote": "Synced to host PR #258 (4.3.0 dev): level 4 Node agent tools, explicit per-plugin settings consent, 10s Node budget, 24-character tool keys (full names capped at 64). Isolation now pins this candidate commit and adapter in security/plugin-runtime.json, but the fixed-image gate remains pending until re-verified; see docs/gengwiki-integration.md."
+    "commitNote": "Synced to host PR #258 (4.3.0 dev): level 4 Node agent tools, explicit per-plugin settings consent, 10s Node budget, 24-character tool keys (full names capped at 64). Isolation pins this host commit and adapter in security/plugin-runtime.json; fixed-image verification passed on 2026-12-02; see docs/gengwiki-integration.md."
   },
   "registry": {
     "format": "whale-plugin/1",
