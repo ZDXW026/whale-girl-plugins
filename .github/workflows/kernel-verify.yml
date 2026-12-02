@@ -20,6 +20,8 @@ on:
       - 'packages/**'
       - 'index-v5.json'
       - 'protocol.json'
+      # 改这个工作流本身也要跑一次，否则语法错误要等合并后才看得见
+      - '.github/workflows/kernel-verify.yml'
 
 permissions:
   contents: read
