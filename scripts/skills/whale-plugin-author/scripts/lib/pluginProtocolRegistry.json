@@ -205,7 +205,10 @@
   "agentTools": {
     "capability": "agent.tool@1",
     "level": 2,
-    "levels": [2, 4],
+    "levels": [
+      2,
+      4
+    ],
     "nodeConsentSetting": "allowAgentQueries",
     "nodeMaxTimeoutMs": 10000,
     "keyPattern": "^[a-z][a-z0-9_]{0,23}$",
@@ -232,8 +235,12 @@
       "sideEffect": "manual"
     },
     "agent.tool@1": {
-      "modes": ["tool"],
-      "scopes": ["agent"],
+      "modes": [
+        "tool"
+      ],
+      "scopes": [
+        "agent"
+      ],
       "inputSchema": "agent.tool.input@1",
       "outputSchema": "agent.tool.output@1",
       "sideEffect": "none"
@@ -786,19 +793,31 @@
   "schemas": {
     "agent.tool.input@1": {
       "type": "object",
-      "required": ["tool", "args"],
+      "required": [
+        "tool",
+        "args"
+      ],
       "additionalProperties": false,
       "properties": {
-        "tool": { "type": "string", "maxLength": 24 },
-        "args": { "type": "object" }
+        "tool": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "args": {
+          "type": "object"
+        }
       }
     },
     "agent.tool.output@1": {
       "type": "object",
-      "required": ["text"],
+      "required": [
+        "text"
+      ],
       "additionalProperties": false,
       "properties": {
-        "text": { "type": "string" }
+        "text": {
+          "type": "string"
+        }
       }
     },
     "json": {

@@ -20,6 +20,10 @@ exports.providers = {
 
 在 `protocol.json` 中先看 `registry.calls[能力]` 的 `inputSchema` / `outputSchema`，再查 `registry.schemas` 对应定义。`host.call` 的第二参数是该 schema 要求的对象。多字段、缺字段、未声明调用、被禁用能力或超时都可能失败，代码应处理错误并返回合法输出。
 
+## Agent 查询工具
+
+需要让聊天模型按需调用联网查询时，使用 4 级 `agent.tool@1`，不要把 `tool.run@1` 当成 Agent 接口。清单保留 `calls: []`，不得声明 `compat` / `dataAccess`，并在 `settingsSchema` 提供布尔字段 `allowAgentQueries`。provider 只收到模型填写并校验后的参数和自己的设置；联网由 Node 的 `fetch` 完成，不得回显 API Key。
+
 - 模型：`model.complete@1`；提示词与聊天历史仍需各自的数据授权。
 - 搜索：`search.query@1`；结果展示按当前 schema，不承诺额外渠道元数据。
 - 发送：`message.send@1`；`queued` / `confirmed: false` 表示进入队列，不能写成已送达。
