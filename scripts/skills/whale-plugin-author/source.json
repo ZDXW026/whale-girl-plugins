@@ -2,7 +2,7 @@
   "version": "1.0.0",
   "host": {
     "repo": "https://github.com/Banan1cee/whale_girl",
-    "commit": "50e4142f5ed04bd6ae9785f4d94515673b383048",
+    "commit": "9977484fbbfce4d0f7c88c259d47d96b1791c781",
     "path": "src/services/pluginProtocolRegistry.json",
     "sha256": "99e305735501bdc351a8e62778e0d5454e25ee96684f955c7c5f1156d308db94",
     "copiedAt": "2026-12-02",
@@ -55,7 +55,7 @@
     },
     {
       "file": "protocol.json",
-      "sha256": "b88170f768b04b305e648a41bbf33958b05bb1f81d0ee4da4b6edf396b37c2a4"
+      "sha256": "4b0c9a53789ac48ae6bacc42d6395626eb81bfd0e2143c04a5512e707875bdde"
     },
     {
       "file": "docs/submission.md",
@@ -116,7 +116,7 @@
     "assets/templates/scheduled-task/plugin.json": "d812b6af0d9596a17d8d421ac8f9a339d49729883cdf3ca2f9139e53510d51ff",
     "assets/templates/scheduled-task/test.js": "2daa4d74c3c49a32ecb54cebaecdc4ca52fae2a7092853d4d4d8b3258d8444ed",
     "LICENSE": "7859fd3e0031dae28e146820427050c1976843048b4f43c7cb6ee0b241c8791c",
-    "protocol.json": "b88170f768b04b305e648a41bbf33958b05bb1f81d0ee4da4b6edf396b37c2a4",
+    "protocol.json": "4b0c9a53789ac48ae6bacc42d6395626eb81bfd0e2143c04a5512e707875bdde",
     "references/market.md": "8e8222d74c89df9f7597398a4a5a6548d037c33267c57b03a128268f221da91b",
     "references/protocol.md": "bf13f839da6efaf48029ea73b3d7f796d9ae98257a3eb541877cf5b582963feb",
     "references/workflow.md": "4fe51253e4c5f688c8673b17418bbe562610dee6526c3c057629bbb1163f0f5e",
@@ -126,7 +126,7 @@
     "scripts/lib/market-validate.py": "b9ccb6275000ac9c2c676a5b9ed7db77931e120f29673d8e4e0744d98d6da0a3",
     "scripts/lib/pluginProtocol.js": "35d38da94ce050100cd871b694f5aad7dc603cbb174e404bdf0653115f86bde9",
     "scripts/lib/pluginProtocolRegistry.json": "99e305735501bdc351a8e62778e0d5454e25ee96684f955c7c5f1156d308db94",
-    "scripts/lib/protocol.json": "b88170f768b04b305e648a41bbf33958b05bb1f81d0ee4da4b6edf396b37c2a4",
+    "scripts/lib/protocol.json": "4b0c9a53789ac48ae6bacc42d6395626eb81bfd0e2143c04a5512e707875bdde",
     "scripts/lib/unifiedWasm.js": "e260492054462a4ebad784a52c639af2b7b10fdcb315547ff20e9a7336cf044a",
     "scripts/market-check.py": "5d0732a841b205522d5b160efe41ef32dd45275eadffe80f705f24cf0aec788c",
     "scripts/select-level.js": "1ef779e2793457fbc9a83ec8a74d0b2f15ec1512e3f87150469d49f6cdf76bc9",
