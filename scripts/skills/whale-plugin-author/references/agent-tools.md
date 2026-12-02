@@ -32,7 +32,7 @@
 
 ## 4 级联网工具
 
-需要联网查询时使用 4 级 Node。Node 不是沙箱；它仍须保持 `calls: []`、不得声明 `compat` / `dataAccess`，并在 `settingsSchema` 声明 `allowAgentQueries`：
+需要联网查询时使用 4 级 Node。Node 不是沙箱；它必须声明 `compat` 之外的合法 provider，并可在清单中按需声明 `calls` / `dataAccess`，同时在 `settingsSchema` 声明布尔项 `allowAgentQueries`：
 
 ```json
 {
@@ -78,7 +78,7 @@ exports.providers = {
 };
 ```
 
-4 级 provider 只收到模型填写且通过 schema 校验的参数，以及插件自己的设置。不得回显 API Key，不得把设置、聊天正文或用户隐私写入日志和工具结果。联网还需要宿主聊天工具、Agent 联网开关和插件 `allowAgentQueries` 同时开启；每次 Node Agent 工具最多 10 秒，输出最多 4096 字节。
+4 级 provider 本身只收到模型填写且通过 schema 校验的参数，以及插件自己的设置；`dataAccess` 不注入 Agent 调用，只服务同一插件的聊天 provider。`ctx.host.call` 只允许清单已声明、用户已逐项批准且当前授权仍有效的能力。不得回显 API Key，不得把设置、聊天正文或用户隐私写入日志和工具结果。联网还需要宿主聊天工具、Agent 联网开关和插件 `allowAgentQueries` 同时开启；每次 Node Agent 工具最多 10 秒，输出最多 4096 字节。
 
 ## 共用规则
 
