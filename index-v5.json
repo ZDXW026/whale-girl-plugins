@@ -1035,8 +1035,8 @@
     "display": {
       "readme": {
         "path": "plugins/model-router/README.md",
-        "sha256": "5f3eef3293942fe73fd77f5992aee6100ed535facdad00e64fdcb597faf53f96",
-        "bytes": 10116
+        "sha256": "22309064da50465e0c10008f84fde06ddac557e6589839cd80a2879a12269e3b",
+        "bytes": 10075
       },
       "updatedAt": "2026-12-01T15:40:39+08:00"
     },
@@ -1709,8 +1709,8 @@
     "display": {
       "readme": {
         "path": "plugins/xmding/README.md",
-        "sha256": "0050e3d4f9cb5c9af16403d352ff05e904bedd405da3d65eac5d6c05c777c7f1",
-        "bytes": 4611
+        "sha256": "1b20d2d60fe4010468dd3e3632b7205754cd6f3b50b67aef53928559176ce0f4",
+        "bytes": 4447
       },
       "updatedAt": "2026-11-26T17:23:42+08:00"
     },
