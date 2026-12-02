@@ -14,6 +14,7 @@ const harness = require('./run.cjs');
 
 const sha = value => crypto.createHash('sha256').update(value).digest('hex');
 const PROVIDERS = [
+  'agent.tool@1',
   'app.start@1', 'app.stop@1', 'chat.before_send@1', 'chat.dispatched@1',
   'chat.generate@1', 'chat.handle@1', 'chat.pre_reply@1', 'chat.prompt@1',
   'chat.received@1', 'chat.reply@1', 'chat.search@1', 'task.tick@1', 'tool.run@1',
@@ -72,6 +73,11 @@ try {
       ? { inputSchema: 'state.input@1', outputSchema: 'state.output@1' } : {}])),
     calls: {},
     levels: {},
+    agentTools: {
+      capability: 'agent.tool@1',
+      levels: [2, 4],
+      nodeConsentSetting: 'allowAgentQueries',
+    },
     schemas: {
       'state.input@1': { type: 'object', properties: { state: { type: 'object' } } },
       'state.output@1': { type: 'object', properties: { state: { type: 'object' } } },
@@ -92,6 +98,9 @@ try {
   const missingSchema = JSON.parse(JSON.stringify(contractRegistry));
   delete missingSchema.schemas['state.output@1'];
   expectCode(() => harness.verifyProtocolContract(pinFor({ ...files }), missingSchema), 'runtime_pin_abi_mismatch');
+  const missingAgentPolicy = JSON.parse(JSON.stringify(contractRegistry));
+  delete missingAgentPolicy.agentTools;
+  expectCode(() => harness.verifyProtocolContract(pinFor({ ...files }), missingAgentPolicy), 'runtime_pin_abi_mismatch');
 
   const registry = {
     schemas: {
@@ -115,6 +124,34 @@ try {
 
   assert.equal(harness.synthSchema(registry, { type: 'number', minimum: 5, maximum: 720 }), 5);
   assert.equal(harness.synthSchema(registry, { type: 'number', minimum: -10, maximum: -5 }), -5);
+
+  const agentManifest = {
+    level: 4,
+    provides: { 'agent.tool@1': { mode: 'tool', scope: 'agent' } },
+    settingsSchema: {
+      type: 'object',
+      properties: { allowAgentQueries: { type: 'boolean' } },
+      additionalProperties: false,
+    },
+    agentTools: {
+      search_memes: {
+        parameters: {
+          type: 'object',
+          properties: { q: { type: 'string', minLength: 1, maxLength: 80 } },
+          required: ['q'],
+          additionalProperties: false,
+        },
+      },
+    },
+  };
+  assert.deepEqual(harness.agentToolInputs(registry, agentManifest), [{ tool: 'search_memes', args: { q: 'isolated-fixture' } }]);
+  const agentSettings = { allowAgentQueries: false };
+  assert.equal(harness.applyAgentToolConsent(agentManifest, agentSettings), agentSettings);
+  assert.equal(agentSettings.allowAgentQueries, true);
+  expectCode(() => harness.applyAgentToolConsent(
+    { ...agentManifest, settingsSchema: { type: 'object', properties: {}, additionalProperties: false } },
+    {},
+  ), 'agent_tool_consent_schema_missing');
 
   const body = {
     status: 'passed', code: '', subject: { id: 'sample', version: '1.0.0', level: 4,
@@ -142,7 +179,7 @@ try {
   expectCode(() => harness.verifyPinnedRuntime(pinFor(tampered), root), 'runtime_pin_mismatch');
   expectCode(() => harness.verifyPinnedRuntime(pinFor({ ...files, '../escape.js': files['src/services/unifiedWasm.js'] }), root),
     'runtime_pin_invalid');
-  console.log('harness self-test passed: pin verification, 4.3 contract, fixture synthesis, MAC determinism');
+  console.log('harness self-test passed: pin verification, 4.3 agent contract, fixture synthesis, MAC determinism');
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

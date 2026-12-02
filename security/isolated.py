@@ -45,6 +45,7 @@ MAX_STDOUT = 2 * 1024 * 1024
 MAX_OUTPUT_JSON = 64 * 1024
 CHECK_NAMES = ('schema', 'timeout', 'cancellation', 'revocation', 'state', 'authorization')
 REQUIRED_PROVIDERS = (
+    'agent.tool@1',
     'app.start@1',
     'app.stop@1',
     'chat.before_send@1',
@@ -180,6 +181,12 @@ def verify_runtime_supports(entries, runtime, pin):
     missing = [name for name in required_providers if name not in providers]
     if missing or pinned_required != required_providers:
         raise Blocked('runtime_pin_abi_mismatch', 'pinned runtime is missing a required 4.3 provider')
+    agent_policy = registry.get('agentTools')
+    if not isinstance(agent_policy, dict) \
+            or agent_policy.get('capability') != 'agent.tool@1' \
+            or sorted(agent_policy.get('levels') or []) != [2, 4] \
+            or agent_policy.get('nodeConsentSetting') != 'allowAgentQueries':
+        raise Blocked('runtime_pin_abi_mismatch', 'pinned runtime lacks the 4-level agent tool policy')
     provider_set = hashlib.sha256(json.dumps(actual_providers, separators=(',', ':')).encode('ascii')).hexdigest()
     registry_hash = pin.get('files', {}).get('src/services/pluginProtocolRegistry.json')
     if contract.get('protocol') != registry.get('format') \

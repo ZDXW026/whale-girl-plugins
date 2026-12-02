@@ -58,6 +58,7 @@
       "entry": "plugin.js",
       "providers": [
         "tool.run@1",
+        "agent.tool@1",
         "chat.reply@1",
         "chat.generate@1",
         "chat.handle@1",
@@ -204,7 +205,10 @@
   "agentTools": {
     "capability": "agent.tool@1",
     "level": 2,
-    "keyPattern": "^[a-z][a-z0-9]{0,7}$",
+    "levels": [2, 4],
+    "nodeConsentSetting": "allowAgentQueries",
+    "nodeMaxTimeoutMs": 10000,
+    "keyPattern": "^[a-z][a-z0-9_]{0,23}$",
     "maxPerPlugin": 4,
     "maxListed": 16,
     "maxDescriptionBytes": 480,
@@ -228,12 +232,8 @@
       "sideEffect": "manual"
     },
     "agent.tool@1": {
-      "modes": [
-        "tool"
-      ],
-      "scopes": [
-        "agent"
-      ],
+      "modes": ["tool"],
+      "scopes": ["agent"],
       "inputSchema": "agent.tool.input@1",
       "outputSchema": "agent.tool.output@1",
       "sideEffect": "none"
@@ -786,31 +786,19 @@
   "schemas": {
     "agent.tool.input@1": {
       "type": "object",
-      "required": [
-        "tool",
-        "args"
-      ],
+      "required": ["tool", "args"],
       "additionalProperties": false,
       "properties": {
-        "tool": {
-          "type": "string",
-          "maxLength": 8
-        },
-        "args": {
-          "type": "object"
-        }
+        "tool": { "type": "string", "maxLength": 24 },
+        "args": { "type": "object" }
       }
     },
     "agent.tool.output@1": {
       "type": "object",
-      "required": [
-        "text"
-      ],
+      "required": ["text"],
       "additionalProperties": false,
       "properties": {
-        "text": {
-          "type": "string"
-        }
+        "text": { "type": "string" }
       }
     },
     "json": {
