@@ -1,6 +1,6 @@
 # 当前可信投稿门禁
 
-适用于鲸鲸 4.3 `whale-plugin/1` 市场。作者操作见 [投稿指南](../docs/submission.md)，检测摘要见 [README](README.md)。本页只记录正在使用的架构与边界。
+适用于鲸鲸 4.3 `whale-plugin/1` 市场。作者操作见 [投稿指南](../scripts/skills/whale-plugin-author/references/submission.md)，检测摘要见 [README](README.md)。本页只记录正在使用的架构与边界。
 
 ## 信任与任务拆分
 

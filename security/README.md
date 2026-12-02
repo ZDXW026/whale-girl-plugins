@@ -1,6 +1,6 @@
 # 当前插件市场的检测与签署
 
-适用于鲸鲸 4.3 的 `whale-plugin/1`。普通作者从 [创作指南](../docs/authoring.md) 和 [投稿指南](../docs/submission.md) 开始。本页说明实际门禁和证据边界，不将检测称为无毒保证或现实身份认证。
+适用于鲸鲸 4.3 的 `whale-plugin/1`。普通作者从 [创作指南](../scripts/skills/whale-plugin-author/references/authoring.md) 和 [投稿指南](../scripts/skills/whale-plugin-author/references/submission.md) 开始。本页说明实际门禁和证据边界，不将检测称为无毒保证或现实身份认证。
 
 ## 作者需要提交什么
 
