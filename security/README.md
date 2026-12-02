@@ -13,14 +13,14 @@ PR 目标为 `Banan1cee/whale-girl-plugins:main`，只提交插件源码目录�
 | 阶段 | 运行内容 | 信任与权限 |
 | --- | --- | --- |
 | 静态检查 | 可信生成器派生 v5 目录，校验清单、展示文件、ZIP 条目、大小、SHA-256、源码一致性、版本与包不可变性 | PR 只 checkout base；通过 API 将候选下载为数据，不运行候选源码、构建或自带测试 |
-| 隔离检测 | 1–4 级在固定 OCI digest 镜像中，经固定宿主 Runtime/Dispatcher 调用声明的 providers；使用合成输入、grant 和模拟宿主返回 | 独立无 token/secret 任务，不 checkout 候选；无网络、只读根、非 root 和资源限制 |
+| 隔离检测 | 1–4 级在固定 OCI digest 镜像中，经固定宿主 Runtime/Dispatcher 调用声明的 providers；`agent.tool@1` 逐工具使用合成参数、显式合成同意和 Runtime 直调；使用合成 grant 与模拟宿主返回 | 独立无 token/secret 任务，不 checkout 候选；无网络、只读根、非 root 和资源限制 |
 | 签署 | 将通过检测的报告所列 ZIP 逐一重验哈希，并绑定隔离结果，然后生成 GitHub artifact attestation | 仅 main 的 push 或指定的手动复检；独立 OIDC 任务，不运行插件 |
 
 0 级主题没有执行体，只做静态校验。隔离不可用、pin 无效、输出格式或哈希不符都会拒绝通过，不以空报告替代检测。PR 检查不会签署正式包；`security-selftest` 是检查器开发回归，不能替代正式门禁。
 
 ## 已验证的固定运行时
 
-`plugin-runtime.json` 固定宿主提交 `00c6053f19dd7670c5d2860b0222a735d40db9b5`、依赖文件哈希及容器镜像摘要。当前 `harness.state` 为 `verified`。2026-11-30 已在固定镜像验证 16 个可执行包的全部声明 provider，记录见 [验证证据](verification/2026-11-30-fixed-image.json)。此后投稿仍需独立通过实际 CI，不因已有验证记录自动放行。
+`plugin-runtime.json` 固定宿主提交 `2c34002f68d03670b74e54786b30f86fd0ad2ae7`、依赖文件哈希、适配器 SHA-256 及容器镜像摘要，并包含 4 级 `agent.tool@1` 的逐工具直调覆盖。当前 `harness.state` 为 `verified`。2026-12-02 已在固定镜像验证全部 18 个可执行条目，覆盖 1–4 级和梗 Wiki 1.0.0，记录见[验证证据](verification/2026-12-02-fixed-image.json)。2026-11-30 的记录只属于旧提交 `00c6053f19dd7670c5d2860b0222a735d40db9b5`，已被本 pin 取代。
 
 检测覆盖 schema、超时、取消、授权撤销及状态等合成用例，不连接真实微信、模型或外部 CLI。4 级在用户机器上仍有完整系统权限；有限输入、同 UID 的候选与适配器及容器边界不能证明代码无害，认证输出也不等于完整的敌对进程隔离。详细架构见 [GATE.md](GATE.md)。
 

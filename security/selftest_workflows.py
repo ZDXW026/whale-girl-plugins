@@ -71,6 +71,9 @@ def main():
         fail('selftest must not run as a privileged candidate job')
     if 'security/harness/selftest.cjs' not in selftest:
         fail('selftest must exercise the isolation adapter self-test')
+    pin = json.loads((ROOT / 'security/plugin-runtime.json').read_text(encoding='utf-8'))
+    if f"ref: {pin.get('commit')}" not in selftest:
+        fail('selftest host checkout must match the pinned runtime commit')
 
     for name in ('validate.yml', 'index.yml'):
         body = text(name)

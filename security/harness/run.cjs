@@ -56,6 +56,7 @@ const REQUIRED_RUNTIME_FILES = Object.freeze([
   'src/services/unifiedWasmWorker.js',
 ]);
 const REQUIRED_PROVIDERS = Object.freeze([
+  'agent.tool@1',
   'app.start@1',
   'app.stop@1',
   'chat.before_send@1',
@@ -76,6 +77,8 @@ const STATE_PROVIDERS = Object.freeze([
   'chat.before_send@1',
   'chat.reply@1',
 ]);
+const AGENT_TOOL = 'agent.tool@1';
+const AGENT_CONSENT_SETTING = 'allowAgentQueries';
 const SILENT_LOGGER = Object.freeze({ info() {}, warn() {} });
 const ID = /^[a-z][a-z0-9-]{0,47}$/;
 const VERSION = /^\d+(?:\.\d+){1,3}$/;
@@ -255,9 +258,17 @@ function verifyProtocolContract(pin, registry) {
   const requiredProviders = Array.from(REQUIRED_PROVIDERS).sort();
   const pinnedRequired = Array.isArray(contract.requiredProviders) ? contract.requiredProviders.slice().sort() : [];
   const pinnedStates = Array.isArray(contract.stateProviders) ? contract.stateProviders.slice().sort() : [];
+  const agentPolicy = registry.agentTools;
+  const agentLevels = isObject(agentPolicy) && Array.isArray(agentPolicy.levels)
+    ? agentPolicy.levels.slice().sort() : [];
   const missing = requiredProviders.filter(name => !Object.hasOwn(registry.providers, name));
   if (missing.length || JSON.stringify(pinnedRequired) !== JSON.stringify(requiredProviders)) {
     throw failure('runtime_pin_abi_mismatch', 'pinned runtime is missing a required 4.3 provider');
+  }
+  if (!isObject(agentPolicy) || agentPolicy.capability !== AGENT_TOOL
+      || JSON.stringify(agentLevels) !== JSON.stringify([2, 4])
+      || agentPolicy.nodeConsentSetting !== AGENT_CONSENT_SETTING) {
+    throw failure('runtime_pin_abi_mismatch', 'pinned runtime lacks the 4-level agent tool policy');
   }
   if (contract.protocol !== registry.format
       || contract.providerSetSha256 !== sha256(JSON.stringify(providers))
@@ -360,6 +371,44 @@ function synthSchema(registry, schema, depth) {
   return null;
 }
 
+function declaresAgentTool(manifest) {
+  return isObject(manifest.provides) && Object.hasOwn(manifest.provides, AGENT_TOOL);
+}
+
+/**
+ * Build one synthetic invocation per declared tool. The generic provider input
+ * schema only says {tool,args}; the real runtime additionally requires the tool
+ * key to exist and the args to match that tool's own schema.
+ */
+function agentToolInputs(registry, manifest) {
+  if (!declaresAgentTool(manifest)) return [];
+  if (!isObject(manifest.agentTools) || !Object.keys(manifest.agentTools).length) {
+    throw failure('manifest_agent_tools_invalid', 'agent.tool@1 has no declared tools');
+  }
+  return Object.entries(manifest.agentTools).map(([tool, declaration]) => {
+    if (!isObject(declaration) || !isObject(declaration.parameters)) {
+      throw failure('manifest_agent_tools_invalid', 'agent tool parameters are missing');
+    }
+    return { tool, args: synthSchema(registry, declaration.parameters, 0) };
+  });
+}
+
+/**
+ * A synthetic grant must opt the plugin in only inside the disposable harness.
+ * This is not a user default and never weakens the real runtime consent check.
+ */
+function applyAgentToolConsent(manifest, settings) {
+  if (manifest.level !== 4 || !declaresAgentTool(manifest)) return settings;
+  const property = isObject(manifest.settingsSchema) && isObject(manifest.settingsSchema.properties)
+    ? manifest.settingsSchema.properties[AGENT_CONSENT_SETTING] : null;
+  if (!isObject(property) || property.type !== 'boolean') {
+    throw failure('agent_tool_consent_schema_missing',
+      'level 4 agent.tool@1 requires a boolean allowAgentQueries setting');
+  }
+  settings[AGENT_CONSENT_SETTING] = true;
+  return settings;
+}
+
 function installCandidate({ dataDir, manifest, manifestBytes, entryBytes, registry, policy }) {
   const root = path.join(dataDir, 'plugins');
   const install = path.join(root, manifest.id);
@@ -372,6 +421,7 @@ function installCandidate({ dataDir, manifest, manifestBytes, entryBytes, regist
   // schema-valid settings object so a legitimate required-field schema does not
   // look like a rejected grant.
   const settings = isObject(manifest.settingsSchema) ? synthSchema(registry, manifest.settingsSchema, 0) : {};
+  applyAgentToolConsent(manifest, settings);
   const grant = {
     enabled: true,
     epoch: crypto.randomUUID(),
@@ -411,7 +461,7 @@ function providerNames(manifest) {
   return Object.keys(isObject(manifest.provides) ? manifest.provides : {}).sort();
 }
 
-async function invokeProviders({ registry, dispatcher, manifest, timeoutMs, overallDeadline, captured }) {
+async function invokeProviders({ registry, dispatcher, runtime, flow, manifest, timeoutMs, overallDeadline, captured }) {
   const rows = [];
   for (const name of providerNames(manifest)) {
     const declaration = manifest.provides[name];
@@ -421,7 +471,11 @@ async function invokeProviders({ registry, dispatcher, manifest, timeoutMs, over
     const deadline = Math.min(Date.now() + timeoutMs, overallDeadline);
     const started = Date.now();
     try {
-      if (name === 'tool.run@1') {
+      if (name === AGENT_TOOL) {
+        for (const input of agentToolInputs(registry, manifest)) {
+          await runtime.invoke(flow, name, input, { deadline, agentConsent: () => true });
+        }
+      } else if (name === 'tool.run@1') {
         await dispatcher.runTool(manifest.id, input, { deadline });
       } else {
         await dispatcher.invoke(name, input, {
@@ -458,16 +512,18 @@ function emptyChecks() {
   return Object.fromEntries(CHECK_NAMES.map(name => [name, false]));
 }
 
-async function behaviourChecks({ runtime, flow, registry, capability, grantFile, originalGrant, runtimeDir }) {
+async function behaviourChecks({ runtime, flow, registry, manifest, capability, grantFile, originalGrant, runtimeDir }) {
   const checks = emptyChecks();
   if (!flow || !capability) return checks;
   const rule = registry.providers[capability];
-  const input = synthSchema(registry, rule.inputSchema, 0);
+  const agentInputs = capability === AGENT_TOOL ? agentToolInputs(registry, manifest) : null;
+  const input = agentInputs ? agentInputs[0] : synthSchema(registry, rule.inputSchema, 0);
+  const agentOptions = capability === AGENT_TOOL ? { agentConsent: () => true } : {};
   checks.schema = true; // every provider above ran through the host's output validation
-  checks.timeout = await expectCode(runtime.invoke(flow, capability, input, { deadline: Date.now() - 1 }), 'capability_timeout');
+  checks.timeout = await expectCode(runtime.invoke(flow, capability, input, { ...agentOptions, deadline: Date.now() - 1 }), 'capability_timeout');
   const controller = new AbortController();
   controller.abort();
-  checks.cancellation = await expectCode(runtime.invoke(flow, capability, input, { signal: controller.signal }), 'capability_aborted');
+  checks.cancellation = await expectCode(runtime.invoke(flow, capability, input, { ...agentOptions, signal: controller.signal }), 'capability_aborted');
 
   const stateScope = 'isolation\u0000state\u0000probe';
   runtime.saveSessionState(flow, stateScope, { probe: 'state' });
@@ -485,7 +541,7 @@ async function behaviourChecks({ runtime, flow, registry, capability, grantFile,
     const revoked = JSON.parse(originalGrant.toString('utf8'));
     revoked.enabled = false;
     fs.writeFileSync(grantFile, JSON.stringify(revoked), { mode: 0o600 });
-    checks.revocation = await expectCode(runtime.invoke(flow, capability, input), 'grant_revoked');
+    checks.revocation = await expectCode(runtime.invoke(flow, capability, input, agentOptions), 'grant_revoked');
     checks.authorization = checks.authorization && bridge.isPluginTaskAuthorized(runtime, authItem) === false;
     runtime.installed();
     checks.state = checks.state && Object.keys(runtime.getSessionState(flow, stateScope)).length === 0;
@@ -589,7 +645,7 @@ async function main() {
     const timeoutMs = Number.isInteger(manifest.executionTimeoutMs)
       ? Math.min(manifest.executionTimeoutMs, 30000) : 10000;
     const overallDeadline = Math.max(Date.now() + 1000, started + budget - 1500);
-    const outcome = await invokeProviders({ registry, dispatcher, manifest, timeoutMs, overallDeadline, captured });
+    const outcome = await invokeProviders({ registry, dispatcher, runtime, flow, manifest, timeoutMs, overallDeadline, captured });
     captureEnabled = false;
     const base = {
       subject,
@@ -614,7 +670,7 @@ async function main() {
 
     const firstCapability = providerNames(manifest)[0] || '';
     const checks = await behaviourChecks({
-      runtime, flow, registry, capability: firstCapability, grantFile: installed.grantFile,
+      runtime, flow, registry, manifest, capability: firstCapability, grantFile: installed.grantFile,
       originalGrant: installed.originalGrant, runtimeDir,
     });
     await runtime.stop();
@@ -642,5 +698,5 @@ if (require.main === module) {
   void main();
 }
 
-module.exports = { MARKER, RESULT_SCHEMA, CHECK_NAMES, REQUIRED_RUNTIME_FILES, synthSchema, macText, macTextFor,
-  verifyPinnedRuntime, verifyProtocolContract };
+module.exports = { MARKER, RESULT_SCHEMA, CHECK_NAMES, REQUIRED_RUNTIME_FILES, AGENT_TOOL,
+  agentToolInputs, applyAgentToolConsent, synthSchema, macText, macTextFor, verifyPinnedRuntime, verifyProtocolContract };
